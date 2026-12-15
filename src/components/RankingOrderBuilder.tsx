@@ -7,12 +7,7 @@ import {
   DragDropVerticalIcon,
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
-import {
-  motion,
-  Reorder,
-  useDragControls,
-  useReducedMotion,
-} from 'motion/react';
+import { Reorder, useDragControls, useReducedMotion } from 'motion/react';
 
 import { PODIUM_META } from '@/data/decks';
 import type { ThemeCard } from '@/types/game';
@@ -57,6 +52,7 @@ const SortableCardRow: React.FC<SortableCardRowProps> = ({
   const dragControls = useDragControls();
   const pointerDraggedRef = useRef(false);
   const isCool = card.tone === 'cool';
+  const slot = PODIUM_META[idx] ?? PODIUM_META[0];
 
   const springTransition = reducedMotion
     ? { duration: 0.12 }
@@ -86,9 +82,9 @@ const SortableCardRow: React.FC<SortableCardRowProps> = ({
 
   let cardStateClass = '';
   if (isDragging) {
-    cardStateClass = 'z-40 cursor-grabbing ring-4 ring-[#F06EAA]/35';
+    cardStateClass = 'z-40 cursor-grabbing ring-4 ring-[#F06EAA]/45';
   } else if (isSelected) {
-    cardStateClass = 'ring-4 ring-[#F06EAA]/45';
+    cardStateClass = 'ring-4 ring-[#F06EAA] shadow-[0_6px_0_#0F3554]';
   }
 
   return (
@@ -112,14 +108,14 @@ const SortableCardRow: React.FC<SortableCardRowProps> = ({
         reducedMotion
           ? undefined
           : {
-              scale: 1.03,
+              scale: 1.025,
               zIndex: 40,
               boxShadow:
                 '0 20px 36px -10px rgba(15, 53, 84, 0.28), 0 6px 14px -4px rgba(15, 53, 84, 0.14)',
             }
       }
       style={{ position: 'relative' }}
-      className={`group relative flex h-[68px] items-center gap-2 overflow-hidden rounded-2xl px-2.5 select-none sm:h-[72px] sm:gap-3 sm:px-3 ${
+      className={`group relative flex min-h-[68px] items-center gap-2.5 overflow-hidden rounded-2xl px-2.5 py-2.5 select-none sm:min-h-[74px] sm:gap-3 sm:px-3.5 ${
         isCool ? 'theme-card-cool' : 'theme-card-warm'
       } ${cardStateClass} ${disabled ? 'cursor-default' : 'cursor-grab'}`}
       onPointerDown={handleCardPointerDown}
@@ -144,7 +140,7 @@ const SortableCardRow: React.FC<SortableCardRowProps> = ({
           aria-label={`Arrastar ${card.text}`}
           onPointerDown={handleGripPointerDown}
           onClick={(e) => e.stopPropagation()}
-          className="relative z-10 flex h-10 w-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-xl text-[#0F3554]/45 transition-colors hover:bg-[#0F3554]/8 hover:text-[#0F3554] active:cursor-grabbing"
+          className="relative z-10 flex h-10 w-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-xl text-[#0F3554]/45 transition-colors hover:bg-[#0F3554]/8 hover:text-[#0F3554] active:cursor-grabbing"
         >
           <HugeiconsIcon
             icon={DragDropVerticalIcon}
@@ -154,12 +150,23 @@ const SortableCardRow: React.FC<SortableCardRowProps> = ({
         </button>
       )}
 
-      {/* Theme Card Text */}
+      {/* Integrated Live Podium Position Badge */}
       <div
-        className={`relative z-10 flex min-w-0 flex-1 items-center ${disabled ? 'justify-center px-2' : ''}`}
+        style={{ backgroundColor: slot.bg, color: slot.textOnBg }}
+        className="relative z-10 flex h-11 w-12 shrink-0 flex-col items-center justify-center rounded-xl border-2 border-[#0F3554] px-1 text-center shadow-[0_2px_0_#0F3554] sm:h-12 sm:w-16"
       >
+        <span className="font-display text-sm leading-none font-bold tabular-nums sm:text-base">
+          {slot.rank}
+        </span>
+        <span className="mt-0.5 hidden text-[8px] leading-none font-extrabold tracking-tight uppercase opacity-90 sm:block">
+          {slot.vibe}
+        </span>
+      </div>
+
+      {/* Theme Card Text (No line-clamp clipping, upright & readable) */}
+      <div className="relative z-10 flex min-w-0 flex-1 items-center pr-1">
         <p
-          className={`line-clamp-2 font-display text-sm leading-snug font-bold italic sm:text-base ${
+          className={`font-display text-sm leading-snug font-bold break-words sm:text-base ${
             isCool ? 'text-[#123962]' : 'text-[#8C2B4B]'
           }`}
         >
@@ -179,7 +186,7 @@ const SortableCardRow: React.FC<SortableCardRowProps> = ({
             disabled={idx === 0}
             onClick={onMoveUp}
             aria-label={`Subir ${card.text} para ${idx}º`}
-            className="press-tactile flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border-2 border-[#0F3554]/20 bg-white/90 text-[#0F3554] hover:border-[#0F3554] hover:bg-[#FCE4EC] disabled:cursor-not-allowed disabled:opacity-30"
+            className="press-tactile flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border-2 border-[#0F3554]/20 bg-white/95 text-[#0F3554] hover:border-[#0F3554] hover:bg-[#FCE4EC] disabled:cursor-not-allowed disabled:opacity-30"
           >
             <HugeiconsIcon icon={ArrowUp01Icon} size={15} strokeWidth={2.6} />
           </button>
@@ -188,7 +195,7 @@ const SortableCardRow: React.FC<SortableCardRowProps> = ({
             disabled={idx === total - 1}
             onClick={onMoveDown}
             aria-label={`Descer ${card.text} para ${idx + 2}º`}
-            className="press-tactile flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border-2 border-[#0F3554]/20 bg-white/90 text-[#0F3554] hover:border-[#0F3554] hover:bg-[#FCE4EC] disabled:cursor-not-allowed disabled:opacity-30"
+            className="press-tactile flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border-2 border-[#0F3554]/20 bg-white/95 text-[#0F3554] hover:border-[#0F3554] hover:bg-[#FCE4EC] disabled:cursor-not-allowed disabled:opacity-30"
           >
             <HugeiconsIcon icon={ArrowDown01Icon} size={15} strokeWidth={2.6} />
           </button>
@@ -210,7 +217,6 @@ export const RankingOrderBuilder: React.FC<RankingOrderBuilderProps> = ({
   const reducedMotion = useReducedMotion() ?? false;
 
   const cardMap = new Map(cards.map((c) => [c.id, c]));
-  const draggingIndex = draggingId ? order.indexOf(draggingId) : -1;
 
   const swapPositions = (fromIdx: number, toIdx: number) => {
     if (disabled || fromIdx === toIdx) return;
@@ -246,92 +252,71 @@ export const RankingOrderBuilder: React.FC<RankingOrderBuilderProps> = ({
   };
 
   return (
-    <div className="space-y-3">
-      {!disabled && (
-        <p className="text-center text-xs font-bold text-[#1D4E78]/85">
-          Arraste as cartas na ordem desejada, use as setas ou toque em duas
-          para trocar
-        </p>
-      )}
+    <div className="rounded-3xl border-2 border-[#0F3554]/10 bg-[#FFF8EA]/75 p-2.5 sm:p-3.5">
+      {/* Top Axis Label + Live Swap Hint */}
+      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 px-1">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FDE3F0] px-2.5 py-0.5 text-[10px] font-extrabold tracking-wider text-[#C94483] uppercase">
+          <span className="h-2 w-2 rounded-full bg-[#F06EAA]" />
+          1º • O que mais ama
+        </span>
 
-      <div className="flex items-stretch gap-2.5 sm:gap-3">
-        {/* Fixed Left Podium Rail (1º -> 5º stays anchored while cards glide!) */}
-        <div className="flex w-16 shrink-0 flex-col gap-2.5 sm:w-20">
-          {PODIUM_META.slice(0, order.length).map((slot, idx) => {
-            const isHighlighted =
-              draggingIndex === idx || selectedIndex === idx;
-            return (
-              <motion.div
-                key={slot.rank}
-                animate={
-                  reducedMotion
-                    ? undefined
-                    : {
-                        scale: isHighlighted ? 1.06 : 1,
-                      }
-                }
-                transition={{
-                  type: 'spring',
-                  stiffness: 500,
-                  damping: 32,
-                }}
-                style={{ backgroundColor: slot.bg, color: slot.textOnBg }}
-                className={`flex h-[68px] flex-col items-center justify-center rounded-2xl border-2 border-[#0F3554] px-1 text-center shadow-[0_3px_0_#0F3554] sm:h-[72px] ${
-                  isHighlighted ? 'ring-4 ring-[#0F3554]/20' : ''
-                }`}
-              >
-                <span className="font-display text-lg leading-none font-bold tabular-nums sm:text-xl">
-                  {slot.rank}
-                </span>
-                <span className="mt-1 text-[9px] leading-none font-extrabold tracking-tight uppercase opacity-90 sm:text-[10px]">
-                  {slot.vibe}
-                </span>
-              </motion.div>
-            );
-          })}
-        </div>
+        {!disabled && (
+          <span className="text-[11px] font-bold text-[#1D4E78]/80">
+            {selectedIndex !== null
+              ? 'Toque em outra carta para trocar'
+              : 'Arraste, toque em 2 ou use as setas'}
+          </span>
+        )}
+      </div>
 
-        {/* Smooth Reorderable Official Theme Cards */}
-        <Reorder.Group
-          axis="y"
-          values={order}
-          onReorder={handleReorder}
-          className="flex min-w-0 flex-1 flex-col gap-2.5"
-        >
-          {order.map((cardId, idx) => {
-            const card = cardMap.get(cardId);
-            if (!card) return null;
+      {/* Smooth Reorderable Theme Cards */}
+      <Reorder.Group
+        axis="y"
+        values={order}
+        onReorder={handleReorder}
+        className="flex flex-col gap-2.5"
+      >
+        {order.map((cardId, idx) => {
+          const card = cardMap.get(cardId);
+          if (!card) return null;
 
-            return (
-              <SortableCardRow
-                key={card.id}
-                card={card}
-                idx={idx}
-                total={order.length}
-                disabled={disabled}
-                isSelected={selectedIndex === idx}
-                isDragging={draggingId === card.id}
-                reducedMotion={reducedMotion}
-                onDragStart={() => {
-                  setSelectedIndex(null);
-                  setDraggingId(card.id);
-                }}
-                onDragEnd={() => {
-                  setDraggingId(null);
-                }}
-                onSelect={() => handleRowSelect(idx)}
-                onMoveUp={() => {
-                  setSelectedIndex(null);
-                  swapPositions(idx, idx - 1);
-                }}
-                onMoveDown={() => {
-                  setSelectedIndex(null);
-                  swapPositions(idx, idx + 1);
-                }}
-              />
-            );
-          })}
-        </Reorder.Group>
+          return (
+            <SortableCardRow
+              key={card.id}
+              card={card}
+              idx={idx}
+              total={order.length}
+              disabled={disabled}
+              isSelected={selectedIndex === idx}
+              isDragging={draggingId === card.id}
+              reducedMotion={reducedMotion}
+              onDragStart={() => {
+                setSelectedIndex(null);
+                setDraggingId(card.id);
+              }}
+              onDragEnd={() => {
+                setDraggingId(null);
+              }}
+              onSelect={() => handleRowSelect(idx)}
+              onMoveUp={() => {
+                setSelectedIndex(null);
+                swapPositions(idx, idx - 1);
+              }}
+              onMoveDown={() => {
+                setSelectedIndex(null);
+                swapPositions(idx, idx + 1);
+              }}
+            />
+          );
+        })}
+      </Reorder.Group>
+
+      {/* Bottom Axis Label */}
+      <div className="mt-2.5 flex items-center justify-start px-1">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FEF5D1] px-2.5 py-0.5 text-[10px] font-extrabold tracking-wider text-[#8A6500] uppercase">
+          <span className="h-2 w-2 rounded-full bg-[#FACB3D]" />
+          5º • O que mais odeia
+        </span>
       </div>
     </div>
   );

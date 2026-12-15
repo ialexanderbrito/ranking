@@ -27,7 +27,7 @@ export const ThemeCardView: React.FC<ThemeCardViewProps> = ({
         }`}
       />
       <p
-        className={`relative z-10 text-center font-display leading-snug font-bold italic ${
+        className={`relative z-10 px-1 text-center font-display leading-snug font-bold italic ${
           isCool ? 'text-[#123962]' : 'text-[#8C2B4B]'
         } ${compact ? 'text-xs sm:text-sm' : 'text-sm sm:text-base'}`}
       >
