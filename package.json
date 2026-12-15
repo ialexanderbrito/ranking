@@ -43,6 +43,7 @@
   "dependencies": {
     "@hugeicons/core-free-icons": "4.5.0",
     "@hugeicons/react": "1.1.11",
+    "@vercel/og": "1.0.3",
     "canvas-confetti": "1.9.4",
     "firebase": "13.5.1",
     "motion": "15.0.3",

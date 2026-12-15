@@ -1,6 +1,10 @@
 import { PODIUM_META } from '@/data/decks';
 import type { AffinityBadge, MatchAward } from '@/lib/gameEngine';
+import type { SharePayload } from '@/lib/sharePayload';
+import { encodeSharePayload } from '@/lib/sharePayload';
 import type { RoomState } from '@/types/game';
+
+const PRODUCTION_ORIGIN = 'https://jogo-ranking.vercel.app';
 
 function drawRoundedRect(
   ctx: CanvasRenderingContext2D,
@@ -571,13 +575,68 @@ export function renderResultCardCanvas(
   return canvas;
 }
 
+export function buildDynamicShareUrl(
+  room: RoomState,
+  affinity: AffinityBadge,
+  awards: MatchAward[],
+): string {
+  const isCoop = room.config.scoringMode === 'coop';
+  const pct =
+    room.teamMaxScore > 0
+      ? Math.round((room.teamScore / room.teamMaxScore) * 100)
+      : 0;
+
+  const sortedPlayers = isCoop
+    ? room.players.slice(0, 6)
+    : [...room.players].sort((a, b) => b.score - a.score).slice(0, 3);
+
+  const payload: SharePayload = {
+    m: isCoop ? 'c' : 'v',
+    t: isCoop ? affinity.title : 'Pódio Final!',
+    s: isCoop
+      ? affinity.subtitle
+      : 'Quem melhor leu a mente da galera nessa partida?',
+    pct,
+    sc: room.teamScore,
+    mx: room.teamMaxScore,
+    r: Math.max(1, room.history.length),
+    pc: room.players.length,
+    top: sortedPlayers.map((p) => ({
+      n: p.name.slice(0, 16),
+      c: p.avatarColor,
+      ...(isCoop ? {} : { p: p.score }),
+    })),
+    ...(awards[0]
+      ? {
+          aw: {
+            l: awards[0].label.slice(0, 28),
+            w: awards[0].winner.slice(0, 28),
+          },
+        }
+      : {}),
+  };
+
+  const encoded = encodeSharePayload(payload);
+  const origin =
+    typeof window !== 'undefined' &&
+    window.location.origin.startsWith('https://')
+      ? window.location.origin
+      : PRODUCTION_ORIGIN;
+
+  return `${origin}/s/${encoded}`;
+}
+
 export function buildShareCaption(
   room: RoomState,
   affinity: AffinityBadge,
   awards: MatchAward[],
 ): string {
-  const origin = typeof window !== 'undefined' ? window.location.origin : '';
-  const lines: string[] = [`🏆 O Jogo do Ranking — ${affinity.title}`];
+  const shareUrl = buildDynamicShareUrl(room, affinity, awards);
+  const lines: string[] = [
+    room.config.scoringMode === 'coop'
+      ? `🏆 O Jogo do Ranking — ${affinity.title}`
+      : '🏆 O Jogo do Ranking — Pódio Final!',
+  ];
 
   if (room.config.scoringMode === 'coop') {
     const pct =
@@ -585,7 +644,7 @@ export function buildShareCaption(
         ? Math.round((room.teamScore / room.teamMaxScore) * 100)
         : 0;
     lines.push(
-      `🎯 Sintonia da mesa: ${pct}% (${room.teamScore}/${room.teamMaxScore} posições em ${room.history.length} rodadas)`,
+      `🎯 Sintonia da mesa: ${pct}% (${room.teamScore}/${room.teamMaxScore} posições em ${room.history.length} ${room.history.length === 1 ? 'rodada' : 'rodadas'})`,
     );
   } else {
     const winner = [...room.players].sort((a, b) => b.score - a.score)[0];
@@ -598,11 +657,36 @@ export function buildShareCaption(
     lines.push(`✨ ${awards[0].label}: ${awards[0].winner}`);
   }
 
-  if (origin) {
-    lines.push(`Bora jogar também: ${origin}`);
-  }
+  lines.push(`Bora jogar também: ${shareUrl}`);
 
   return lines.join('\n');
+}
+
+export async function copyResultCardImage(
+  room: RoomState,
+  affinity: AffinityBadge,
+  awards: MatchAward[],
+): Promise<boolean> {
+  if (
+    typeof navigator === 'undefined' ||
+    !navigator.clipboard?.write ||
+    typeof ClipboardItem === 'undefined'
+  ) {
+    return false;
+  }
+
+  try {
+    const canvas = renderResultCardCanvas(room, affinity, awards);
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, 'image/png'),
+    );
+    if (!blob) return false;
+
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function getResultCardDataUrl(
@@ -663,7 +747,11 @@ export async function shareResultCardNative(
       text: caption,
     });
     return true;
-  } catch {
+  } catch (err) {
+    // If the user explicitly dismissed the native share sheet, don't fallback-download
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      return true;
+    }
     return false;
   }
 }

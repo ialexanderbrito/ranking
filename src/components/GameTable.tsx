@@ -37,6 +37,7 @@ import {
 import { loadPlayerPrefs, savePlayerPrefs } from '@/lib/playerPrefs';
 import {
   buildShareCaption,
+  copyResultCardImage,
   downloadResultCard,
   getResultCardDataUrl,
   shareResultCardNative,
@@ -107,6 +108,7 @@ export const GameTable: React.FC<GameTableProps> = ({
   const [showMulliganPicker, setShowMulliganPicker] = useState(false);
   const [sharePreviewUrl, setSharePreviewUrl] = useState<string | null>(null);
   const [captionCopied, setCaptionCopied] = useState(false);
+  const [imageCopied, setImageCopied] = useState(false);
   const [passCurtainDismissedKey, setPassCurtainDismissedKey] = useState('');
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -318,6 +320,16 @@ export const GameTable: React.FC<GameTableProps> = ({
     return getAffinityBadge(pct);
   }, [room.teamScore, room.teamMaxScore]);
 
+  // Fechar modal de compartilhamento com Escape
+  useEffect(() => {
+    if (!sharePreviewUrl) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSharePreviewUrl(null);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [sharePreviewUrl]);
+
   const handleOpenShareModal = () => {
     const url = getResultCardDataUrl(room, finalAffinityBadge, matchAwards);
     setSharePreviewUrl(url);
@@ -330,6 +342,20 @@ export const GameTable: React.FC<GameTableProps> = ({
       matchAwards,
     );
     if (!shared) {
+      downloadResultCard(room, finalAffinityBadge, matchAwards);
+    }
+  };
+
+  const handleCopyShareImage = async () => {
+    const copied = await copyResultCardImage(
+      room,
+      finalAffinityBadge,
+      matchAwards,
+    );
+    if (copied) {
+      setImageCopied(true);
+      window.setTimeout(() => setImageCopied(false), 2200);
+    } else {
       downloadResultCard(room, finalAffinityBadge, matchAwards);
     }
   };
@@ -434,7 +460,7 @@ export const GameTable: React.FC<GameTableProps> = ({
           <button
             type="button"
             onClick={onLeave}
-            className="press-tactile inline-flex cursor-pointer items-center gap-1.5 rounded-xl border-2 border-[#0F3554]/20 bg-white px-3 py-2 text-xs font-extrabold text-[#0F3554] hover:border-[#0F3554]"
+            className="press-tactile inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border-2 border-[#0F3554]/20 bg-white px-3 text-xs font-extrabold text-[#0F3554] hover:border-[#0F3554]"
           >
             <HugeiconsIcon icon={Logout01Icon} size={15} strokeWidth={2.3} />
             Sair
@@ -445,7 +471,7 @@ export const GameTable: React.FC<GameTableProps> = ({
               type="button"
               onClick={onDeleteRoom}
               aria-label="Encerrar sala"
-              className="press-tactile inline-flex cursor-pointer items-center gap-1 rounded-xl border-2 border-[#F06EAA]/40 bg-[#FDE3F0] px-3 py-2 text-xs font-extrabold text-[#9E245E] hover:bg-[#F06EAA] hover:text-white"
+              className="press-tactile inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-xl border-2 border-[#F06EAA]/40 bg-[#FDE3F0] px-2.5 text-xs font-extrabold text-[#9E245E] hover:bg-[#F06EAA] hover:text-white sm:px-3"
             >
               <HugeiconsIcon icon={Delete02Icon} size={15} strokeWidth={2.3} />
               <span className="hidden sm:inline">Encerrar</span>
@@ -1689,31 +1715,19 @@ export const GameTable: React.FC<GameTableProps> = ({
           )}
 
           {/* FLOATING SPATIAL ACTION DOCK */}
-          <footer className="sticky bottom-3 z-30 w-full pt-1">
-            <div className="flex flex-wrap items-center gap-2 rounded-[1.75rem] border-[2.5px] border-[#0F3554] bg-white/95 px-2.5 pt-2.5 pb-3.5 shadow-[0_16px_36px_-10px_rgba(15,53,84,0.28),0_4px_0_#0F3554] backdrop-blur-md sm:flex-nowrap sm:gap-3 sm:px-3">
-              <button
-                type="button"
-                onClick={handleOpenShareModal}
-                className="btn-party-lime inline-flex h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-2xl px-4 font-display text-sm font-bold sm:flex-none sm:px-5 sm:text-base"
-              >
-                <HugeiconsIcon
-                  icon={SparklesIcon}
-                  size={18}
-                  strokeWidth={2.4}
-                />
-                Compartilhar Pódio
-              </button>
-
+          <footer className="sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 w-full pt-1">
+            <div className="grid grid-cols-[1fr_auto] items-center gap-2 rounded-[1.75rem] border-[2.5px] border-[#0F3554] bg-white/95 px-2.5 pt-2.5 pb-3.5 shadow-[0_16px_36px_-10px_rgba(15,53,84,0.28),0_4px_0_#0F3554] backdrop-blur-md sm:flex sm:flex-nowrap sm:gap-3 sm:px-3">
               {isHost && (
                 <button
                   type="button"
                   onClick={onRestart}
-                  className="btn-party-primary flex h-12 min-w-[170px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-2xl px-5 font-display text-sm font-bold sm:text-base"
+                  className="btn-party-primary col-span-2 flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl px-5 font-display text-sm font-bold whitespace-nowrap sm:order-2 sm:col-span-1 sm:w-auto sm:flex-1 sm:text-base"
                 >
                   <HugeiconsIcon
                     icon={RefreshIcon}
                     size={19}
                     strokeWidth={2.4}
+                    className="shrink-0"
                   />
                   Jogar Novamente
                 </button>
@@ -1721,8 +1735,22 @@ export const GameTable: React.FC<GameTableProps> = ({
 
               <button
                 type="button"
+                onClick={handleOpenShareModal}
+                className="btn-party-lime inline-flex h-12 min-w-0 cursor-pointer items-center justify-center gap-2 rounded-2xl px-4 font-display text-sm font-bold whitespace-nowrap sm:order-1 sm:flex-none sm:px-5 sm:text-base"
+              >
+                <HugeiconsIcon
+                  icon={SparklesIcon}
+                  size={18}
+                  strokeWidth={2.4}
+                  className="shrink-0"
+                />
+                Compartilhar Pódio
+              </button>
+
+              <button
+                type="button"
                 onClick={onLeave}
-                className="btn-party-sky inline-flex h-12 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-2xl px-4 font-display text-sm font-bold sm:px-5 sm:text-base"
+                className="btn-party-sky inline-flex h-12 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-2xl px-5 font-display text-sm font-bold whitespace-nowrap sm:order-3 sm:text-base"
               >
                 Início
               </button>
@@ -1743,6 +1771,9 @@ export const GameTable: React.FC<GameTableProps> = ({
             className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F3554]/55 p-4 backdrop-blur-sm"
           >
             <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="share-modal-title"
               initial={{ opacity: 0, scale: 0.94, y: 10 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.94, y: 8 }}
@@ -1763,7 +1794,10 @@ export const GameTable: React.FC<GameTableProps> = ({
                 />
               </button>
 
-              <h3 className="font-display text-lg font-bold text-[#0F3554]">
+              <h3
+                id="share-modal-title"
+                className="font-display text-lg font-bold text-[#0F3554]"
+              >
                 Compartilhar Resultado
               </h3>
               <p className="text-xs font-semibold text-[#1D4E78]/85">
@@ -1779,33 +1813,38 @@ export const GameTable: React.FC<GameTableProps> = ({
                 />
               </div>
 
-              {/* Primary Share & Download Row */}
+              {/* Primary Share & Copy Image Row */}
               <div className="mt-4 grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => void handleNativeShare()}
-                  className="btn-party-primary inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-2xl px-4 font-display text-xs font-bold sm:text-sm"
+                  className="btn-party-primary inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-2xl px-4 font-display text-xs font-bold whitespace-nowrap sm:text-sm"
                 >
                   <HugeiconsIcon
                     icon={SparklesIcon}
                     size={16}
                     strokeWidth={2.4}
+                    className="shrink-0"
                   />
                   Compartilhar
                 </button>
                 <button
                   type="button"
-                  onClick={() =>
-                    downloadResultCard(room, finalAffinityBadge, matchAwards)
-                  }
-                  className="btn-party-lime inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-2xl px-4 font-display text-xs font-bold sm:text-sm"
+                  onClick={() => void handleCopyShareImage()}
+                  className="btn-party-lime inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-2xl px-4 font-display text-xs font-bold whitespace-nowrap sm:text-sm"
                 >
-                  Baixar PNG
+                  <HugeiconsIcon
+                    icon={imageCopied ? CheckmarkCircle02Icon : Copy01Icon}
+                    size={15}
+                    strokeWidth={2.4}
+                    className="shrink-0"
+                  />
+                  {imageCopied ? 'PNG Copiado!' : 'Copiar PNG'}
                 </button>
               </div>
 
-              {/* Direct Social Network Buttons */}
-              <div className="mt-2.5 grid grid-cols-3 gap-2">
+              {/* Direct Social Network & Download Buttons */}
+              <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
                 <button
                   type="button"
                   onClick={() => openSocialShare('whatsapp')}
@@ -1819,6 +1858,15 @@ export const GameTable: React.FC<GameTableProps> = ({
                   className="press-tactile cursor-pointer rounded-xl border-2 border-[#0F3554] bg-[#0F3554] py-2 font-display text-xs font-bold text-white shadow-[0_2px_0_#0F3554] hover:brightness-110"
                 >
                   Postar no X
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    downloadResultCard(room, finalAffinityBadge, matchAwards)
+                  }
+                  className="btn-party-sky cursor-pointer rounded-xl py-2 font-display text-xs font-bold"
+                >
+                  Baixar PNG
                 </button>
                 <button
                   type="button"
