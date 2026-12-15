@@ -33,6 +33,7 @@ const DEFAULT_CONFIG: RoomConfig = {
   decks: ['classico', 'quebra_gelo'],
   customCards: [],
   scoringMode: 'coop',
+  drawMode: 'auto',
   maxRounds: 0, // 0 = 1 rodada por jogador
   timerSeconds: 0,
 };

@@ -45,6 +45,7 @@ import {
 import { gameSounds } from '@/lib/soundEffects';
 import type { RoomState } from '@/types/game';
 
+import { DeckCardPicker } from './DeckCardPicker';
 import { RankingLogo } from './RankingLogo';
 import { RankingOrderBuilder } from './RankingOrderBuilder';
 import { StreamerSecretInput } from './StreamerSecretInput';
@@ -110,6 +111,7 @@ export const GameTable: React.FC<GameTableProps> = ({
   const [captionCopied, setCaptionCopied] = useState(false);
   const [imageCopied, setImageCopied] = useState(false);
   const [passCurtainDismissedKey, setPassCurtainDismissedKey] = useState('');
+  const [deckPickedRoundKey, setDeckPickedRoundKey] = useState('');
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const isPassAndPlay = Boolean(room.isPassAndPlay);
@@ -205,6 +207,14 @@ export const GameTable: React.FC<GameTableProps> = ({
       : '';
   const showPassCurtain = Boolean(
     currentPassCurtainKey && passCurtainDismissedKey !== currentPassCurtainKey,
+  );
+  const showDeckPicker = Boolean(
+    room.phase === 'ranking' &&
+    round &&
+    !showPassCurtain &&
+    isRanker &&
+    room.config.drawMode === 'deck' &&
+    deckPickedRoundKey !== roundKey,
   );
 
   const prevRevealedCountRef = useRef(0);
@@ -522,114 +532,132 @@ export const GameTable: React.FC<GameTableProps> = ({
             </div>
           )}
 
-          {!showPassCurtain && isRanker && isStreamerShielded && (
-            <StreamerSecretInput
+          {showDeckPicker && (
+            <DeckCardPicker
+              key={`deck-${roundKey}`}
               cards={round.cards}
-              title="Sua vez de ranquear sem spoiler!"
-              subtitle="A galera vê as cartas A–E na tela compartilhada, mas só você sabe a ordem que está digitando no teclado."
-              submitLabel="Confirmar Meu Ranking Secreto"
-              canMulligan={!round.mulliganUsed}
-              onReplaceThemeCard={onReplaceThemeCard}
+              roundNumber={round.number}
+              rankerName={ranker?.name}
+              isPassAndPlay={isPassAndPlay}
               onCardTap={() => gameSounds.playCardTap(muted)}
-              onOpenVisual={() => setStreamerPeekKey(currentStreamerScopeKey)}
-              onSubmit={(secretOrder) => {
-                gameSounds.playLockIn(muted);
-                setStreamerPeekKey('');
-                onSubmitSecretRanking(secretOrder);
-              }}
+              onComplete={() => setDeckPickedRoundKey(roundKey)}
             />
           )}
 
-          {!showPassCurtain && isRanker && !isStreamerShielded && (
-            <div className="ranking-panel rounded-3xl p-5 sm:p-7">
-              <div className="mb-5 text-center">
-                <div className="flex flex-wrap items-center justify-center gap-2">
-                  <span className="inline-block rounded-full border-2 border-[#0F3554] bg-[#FACB3D] px-3.5 py-1 font-display text-xs font-bold text-[#0F3554]">
-                    {isPassAndPlay
-                      ? `VEZ DE ${(ranker?.name ?? 'RANQUEADOR').toUpperCase()}`
-                      : 'SUA VEZ DE SER O RANQUEADOR'}
-                  </span>
-                  {streamerMode && !isPassAndPlay && (
-                    <button
-                      type="button"
-                      onClick={() => setStreamerPeekKey('')}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-full border-2 border-[#0F3554] bg-[#C83EA3] px-3 py-1 font-display text-[11px] font-bold text-white"
-                    >
-                      <HugeiconsIcon
-                        icon={ViewOffIcon}
-                        size={12}
-                        strokeWidth={2.5}
-                      />
-                      Ocultar tela
-                    </button>
-                  )}
-                </div>
-                <div className="callout-secret mx-auto mt-3 inline-block -rotate-1 rounded-2xl px-4 py-2 text-xs font-extrabold tracking-wide text-white uppercase sm:text-sm">
-                  Ordene em segredo,{' '}
-                  <span className="text-[#C7E46C]">do que mais ama</span> ao{' '}
-                  <span className="text-[#FACB3D]">que mais odeia</span>
-                </div>
-              </div>
-
-              <RankingOrderBuilder
+          {!showPassCurtain &&
+            !showDeckPicker &&
+            isRanker &&
+            isStreamerShielded && (
+              <StreamerSecretInput
                 cards={round.cards}
-                order={localOrder}
-                onChange={setLocalOrder}
+                title="Sua vez de ranquear sem spoiler!"
+                subtitle="A galera vê as cartas A–E na tela compartilhada, mas só você sabe a ordem que está digitando no teclado."
+                submitLabel="Confirmar Meu Ranking Secreto"
+                canMulligan={!round.mulliganUsed}
+                onReplaceThemeCard={onReplaceThemeCard}
                 onCardTap={() => gameSounds.playCardTap(muted)}
+                onOpenVisual={() => setStreamerPeekKey(currentStreamerScopeKey)}
+                onSubmit={(secretOrder) => {
+                  gameSounds.playLockIn(muted);
+                  setStreamerPeekKey('');
+                  onSubmitSecretRanking(secretOrder);
+                }}
               />
+            )}
 
-              {/* Mulligan (Swap 1 Card, 1x per round) */}
-              {!round.mulliganUsed && (
-                <div className="mt-4 rounded-2xl border-2 border-dashed border-[#0F3554]/18 bg-[#FFF8EA]/80 p-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-extrabold text-[#1D4E78]">
-                      Não conhece algum tema? Você pode trocar 1 carta.
+          {!showPassCurtain &&
+            !showDeckPicker &&
+            isRanker &&
+            !isStreamerShielded && (
+              <div className="ranking-panel rounded-3xl p-5 sm:p-7">
+                <div className="mb-5 text-center">
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    <span className="inline-block rounded-full border-2 border-[#0F3554] bg-[#FACB3D] px-3.5 py-1 font-display text-xs font-bold text-[#0F3554]">
+                      {isPassAndPlay
+                        ? `VEZ DE ${(ranker?.name ?? 'RANQUEADOR').toUpperCase()}`
+                        : 'SUA VEZ DE SER O RANQUEADOR'}
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => setShowMulliganPicker((prev) => !prev)}
-                      className="press-tactile inline-flex cursor-pointer items-center gap-1 rounded-xl border-2 border-[#0F3554] bg-white px-3 py-1 font-display text-xs font-bold text-[#0F3554] shadow-[0_2px_0_#0F3554]"
-                    >
-                      <HugeiconsIcon
-                        icon={RefreshIcon}
-                        size={13}
-                        strokeWidth={2.5}
-                      />
-                      {showMulliganPicker ? 'Cancelar' : 'Trocar 1 carta'}
-                    </button>
+                    {streamerMode && !isPassAndPlay && (
+                      <button
+                        type="button"
+                        onClick={() => setStreamerPeekKey('')}
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-full border-2 border-[#0F3554] bg-[#C83EA3] px-3 py-1 font-display text-[11px] font-bold text-white"
+                      >
+                        <HugeiconsIcon
+                          icon={ViewOffIcon}
+                          size={12}
+                          strokeWidth={2.5}
+                        />
+                        Ocultar tela
+                      </button>
+                    )}
                   </div>
-
-                  {showMulliganPicker && (
-                    <div className="mt-2.5 flex flex-wrap gap-1.5">
-                      {round.cards.map((card) => (
-                        <button
-                          key={card.id}
-                          type="button"
-                          onClick={() => onReplaceThemeCard(card.id)}
-                          className="press-tactile cursor-pointer rounded-xl border border-[#0F3554]/25 bg-white px-2.5 py-1.5 text-left text-xs font-bold text-[#0F3554] hover:border-[#F06EAA] hover:bg-[#FDE3F0]"
-                        >
-                          ↻ {card.text}
-                        </button>
-                      ))}
-                    </div>
-                  )}
+                  <div className="callout-secret mx-auto mt-3 inline-block -rotate-1 rounded-2xl px-4 py-2 text-xs font-extrabold tracking-wide text-white uppercase sm:text-sm">
+                    Ordene em segredo,{' '}
+                    <span className="text-[#C7E46C]">do que mais ama</span> ao{' '}
+                    <span className="text-[#FACB3D]">que mais odeia</span>
+                  </div>
                 </div>
-              )}
 
-              <button
-                type="button"
-                onClick={handleLockSecret}
-                className="btn-party-primary mt-5 flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl py-4 font-display text-base font-bold sm:text-lg"
-              >
-                <HugeiconsIcon
-                  icon={CheckmarkCircle02Icon}
-                  size={22}
-                  strokeWidth={2.4}
+                <RankingOrderBuilder
+                  cards={round.cards}
+                  order={localOrder}
+                  onChange={setLocalOrder}
+                  onCardTap={() => gameSounds.playCardTap(muted)}
                 />
-                Confirmar Meu Ranking Secreto
-              </button>
-            </div>
-          )}
+
+                {/* Mulligan (Swap 1 Card, 1x per round) */}
+                {!round.mulliganUsed && (
+                  <div className="mt-4 rounded-2xl border-2 border-dashed border-[#0F3554]/18 bg-[#FFF8EA]/80 p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-extrabold text-[#1D4E78]">
+                        Não conhece algum tema? Você pode trocar 1 carta.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowMulliganPicker((prev) => !prev)}
+                        className="press-tactile inline-flex cursor-pointer items-center gap-1 rounded-xl border-2 border-[#0F3554] bg-white px-3 py-1 font-display text-xs font-bold text-[#0F3554] shadow-[0_2px_0_#0F3554]"
+                      >
+                        <HugeiconsIcon
+                          icon={RefreshIcon}
+                          size={13}
+                          strokeWidth={2.5}
+                        />
+                        {showMulliganPicker ? 'Cancelar' : 'Trocar 1 carta'}
+                      </button>
+                    </div>
+
+                    {showMulliganPicker && (
+                      <div className="mt-2.5 flex flex-wrap gap-1.5">
+                        {round.cards.map((card) => (
+                          <button
+                            key={card.id}
+                            type="button"
+                            onClick={() => onReplaceThemeCard(card.id)}
+                            className="press-tactile cursor-pointer rounded-xl border border-[#0F3554]/25 bg-white px-2.5 py-1.5 text-left text-xs font-bold text-[#0F3554] hover:border-[#F06EAA] hover:bg-[#FDE3F0]"
+                          >
+                            ↻ {card.text}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handleLockSecret}
+                  className="btn-party-primary mt-5 flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl py-4 font-display text-base font-bold sm:text-lg"
+                >
+                  <HugeiconsIcon
+                    icon={CheckmarkCircle02Icon}
+                    size={22}
+                    strokeWidth={2.4}
+                  />
+                  Confirmar Meu Ranking Secreto
+                </button>
+              </div>
+            )}
 
           {!showPassCurtain && !isRanker && (
             <div className="ranking-panel rounded-3xl p-5 text-center sm:p-7">

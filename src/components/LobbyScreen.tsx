@@ -1008,6 +1008,51 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                   </div>
                 </div>
               )}
+
+              {/* Card Draw Style Selector (Auto vs Tabletop Deck Picker) */}
+              <div className="mt-4 border-t-2 border-[#0F3554]/8 pt-3.5">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <span className="font-display text-xs font-bold tracking-wide text-[#0F3554] uppercase">
+                    Sorteio das Cartas
+                  </span>
+                  <span className="text-[11px] font-extrabold text-[#1D4E78]/75">
+                    {(room.config.drawMode ?? 'auto') === 'deck'
+                      ? 'Puxar 5 do baralho'
+                      : 'Direto na mão'}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5 rounded-2xl border-2 border-[#0F3554]/12 bg-[#FCE4EC]/50 p-1">
+                  <button
+                    type="button"
+                    disabled={!isHost}
+                    onClick={() => onUpdateConfig({ drawMode: 'auto' })}
+                    className={`press-tactile flex cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2 font-display text-xs font-bold disabled:cursor-default ${
+                      (room.config.drawMode ?? 'auto') === 'auto'
+                        ? 'border-2 border-[#0F3554] bg-white text-[#0F3554] shadow-[0_2px_0_#0F3554]'
+                        : 'text-[#0F3554]/70 hover:text-[#0F3554]'
+                    }`}
+                  >
+                    Automático
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!isHost}
+                    onClick={() => onUpdateConfig({ drawMode: 'deck' })}
+                    className={`press-tactile flex cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2 font-display text-xs font-bold disabled:cursor-default ${
+                      room.config.drawMode === 'deck'
+                        ? 'border-2 border-[#0F3554] bg-[#B8D959] text-[#0F3554] shadow-[0_2px_0_#0F3554]'
+                        : 'text-[#0F3554]/70 hover:text-[#0F3554]'
+                    }`}
+                  >
+                    <HugeiconsIcon
+                      icon={SparklesIcon}
+                      size={14}
+                      strokeWidth={2.4}
+                    />
+                    Puxar do Baralho
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         </section>
