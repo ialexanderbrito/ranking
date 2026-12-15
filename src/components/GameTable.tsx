@@ -3,9 +3,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   ArrowRight01Icon,
+  Cancel01Icon,
   CancelCircleIcon,
   ChampionIcon,
   CheckmarkCircle02Icon,
+  Copy01Icon,
   CrownIcon,
   Delete02Icon,
   EyeIcon,
@@ -23,16 +25,28 @@ import {
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import confetti from 'canvas-confetti';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 
 import { PODIUM_META } from '@/data/decks';
 import type { AffinityIconKey } from '@/lib/gameEngine';
-import { countExactMatches, getAffinityBadge } from '@/lib/gameEngine';
+import {
+  computeMatchAwards,
+  countExactMatches,
+  getAffinityBadge,
+} from '@/lib/gameEngine';
+import { loadPlayerPrefs, savePlayerPrefs } from '@/lib/playerPrefs';
+import {
+  buildShareCaption,
+  downloadResultCard,
+  getResultCardDataUrl,
+  shareResultCardNative,
+} from '@/lib/shareCard';
 import { gameSounds } from '@/lib/soundEffects';
 import type { RoomState } from '@/types/game';
 
 import { RankingLogo } from './RankingLogo';
 import { RankingOrderBuilder } from './RankingOrderBuilder';
+import { StreamerSecretInput } from './StreamerSecretInput';
 import { ThemeCardView } from './ThemeCardView';
 
 const CONFETTI_COLORS = ['#F06EAA', '#B8D959', '#5EC4E8', '#F48C42', '#FACB3D'];
@@ -51,6 +65,8 @@ interface GameTableProps {
   isHost: boolean;
   isRanker: boolean;
   totalRounds: number;
+  onReplaceThemeCard: (cardId: string) => void;
+  onSkipCurrentRanker: () => void;
   onSubmitSecretRanking: (order: string[]) => void;
   onUpdateGroupGuess: (order: string[]) => void;
   onSubmitCompetitiveGuess: (order: string[]) => void;
@@ -69,6 +85,8 @@ export const GameTable: React.FC<GameTableProps> = ({
   isHost,
   isRanker,
   totalRounds,
+  onReplaceThemeCard,
+  onSkipCurrentRanker,
   onSubmitSecretRanking,
   onUpdateGroupGuess,
   onSubmitCompetitiveGuess,
@@ -80,22 +98,112 @@ export const GameTable: React.FC<GameTableProps> = ({
   onLeave,
   onDeleteRoom,
 }) => {
-  const [muted, setMuted] = useState(false);
+  const [muted, setMuted] = useState(() => loadPlayerPrefs().muted);
+  const [streamerMode, setStreamerMode] = useState(
+    () => loadPlayerPrefs().streamerMode,
+  );
+  const [streamerPeekKey, setStreamerPeekKey] = useState('');
   const [showSecretPreview, setShowSecretPreview] = useState(false);
+  const [showMulliganPicker, setShowMulliganPicker] = useState(false);
+  const [sharePreviewUrl, setSharePreviewUrl] = useState<string | null>(null);
+  const [captionCopied, setCaptionCopied] = useState(false);
+  const [passCurtainDismissedKey, setPassCurtainDismissedKey] = useState('');
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
+  const isPassAndPlay = Boolean(room.isPassAndPlay);
   const round = room.currentRound;
   const roundKey = round ? `${round.number}-${round.startedAt}` : 'none';
+  const cardsKey = round ? round.cards.map((c) => c.id).join('|') : '';
 
   const [localOrder, setLocalOrder] = useState<string[]>(() =>
     round ? round.cards.map((c) => c.id) : [],
   );
   const [lastSyncedRoundKey, setLastSyncedRoundKey] = useState(roundKey);
+  const [lastSyncedCardsKey, setLastSyncedCardsKey] = useState(cardsKey);
 
   if (round && roundKey !== lastSyncedRoundKey) {
     setLastSyncedRoundKey(roundKey);
+    setLastSyncedCardsKey(cardsKey);
     setLocalOrder(round.cards.map((c) => c.id));
     setShowSecretPreview(false);
+    setShowMulliganPicker(false);
+  } else if (round && cardsKey !== lastSyncedCardsKey) {
+    // Preserve ranker's ordering when 1 card is swapped via Mulligan
+    setLastSyncedCardsKey(cardsKey);
+    const validIds = new Set(round.cards.map((c) => c.id));
+    const newId = round.cards.find((c) => !localOrder.includes(c.id))?.id;
+    if (newId) {
+      setLocalOrder((prev) =>
+        prev.map((id) => (validIds.has(id) ? id : newId)),
+      );
+    } else {
+      setLocalOrder(round.cards.map((c) => c.id));
+    }
+    setShowMulliganPicker(false);
   }
+
+  const toggleMuted = () => {
+    setMuted((prev) => {
+      const next = !prev;
+      savePlayerPrefs({ muted: next });
+      return next;
+    });
+  };
+
+  const toggleStreamerMode = () => {
+    setStreamerMode((prev) => {
+      const next = !prev;
+      savePlayerPrefs({ streamerMode: next });
+      if (next) {
+        setShowSecretPreview(false);
+        setStreamerPeekKey('');
+      }
+      return next;
+    });
+  };
+
+  const currentStreamerScopeKey = round
+    ? `${room.phase}-${round.number}-${round.startedAt}`
+    : '';
+  const isStreamerShielded = Boolean(
+    streamerMode &&
+    !isPassAndPlay &&
+    currentStreamerScopeKey &&
+    streamerPeekKey !== currentStreamerScopeKey,
+  );
+
+  // Debate Countdown Timer (during guessing phase when timerSeconds > 0)
+  const isTimerActive = Boolean(
+    room.phase === 'guessing' &&
+    round &&
+    room.config.timerSeconds &&
+    room.config.timerSeconds > 0,
+  );
+
+  useEffect(() => {
+    if (!isTimerActive) return;
+    const interval = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 500);
+    return () => window.clearInterval(interval);
+  }, [isTimerActive]);
+
+  const remainingSeconds = useMemo(() => {
+    if (!isTimerActive || !round) return null;
+    const startTs = round.guessingStartedAt ?? round.startedAt;
+    const elapsed = Math.max(0, Math.floor((nowMs - startTs) / 1000));
+    return Math.max(0, room.config.timerSeconds - elapsed);
+  }, [isTimerActive, round, nowMs, room.config.timerSeconds]);
+
+  const currentPassCurtainKey =
+    isPassAndPlay &&
+    round &&
+    (room.phase === 'ranking' || room.phase === 'guessing')
+      ? `${room.phase}-${round.number}-${round.startedAt}`
+      : '';
+  const showPassCurtain = Boolean(
+    currentPassCurtainKey && passCurtainDismissedKey !== currentPassCurtainKey,
+  );
 
   const prevRevealedCountRef = useRef(0);
   const victoryCelebratedRef = useRef(false);
@@ -177,12 +285,14 @@ export const GameTable: React.FC<GameTableProps> = ({
   const handleLockSecret = () => {
     if (localOrder.length !== 5) return;
     gameSounds.playLockIn(muted);
+    setStreamerPeekKey('');
     onSubmitSecretRanking(localOrder);
   };
 
   const handleSendCompetitiveGuess = () => {
     if (localOrder.length !== 5) return;
     gameSounds.playLockIn(muted);
+    setStreamerPeekKey('');
     onSubmitCompetitiveGuess(localOrder);
   };
 
@@ -197,6 +307,59 @@ export const GameTable: React.FC<GameTableProps> = ({
     () => [...room.players].sort((a, b) => b.score - a.score),
     [room.players],
   );
+
+  const matchAwards = useMemo(() => computeMatchAwards(room), [room]);
+
+  const finalAffinityBadge = useMemo(() => {
+    const pct =
+      room.teamMaxScore > 0
+        ? Math.round((room.teamScore / room.teamMaxScore) * 100)
+        : 80;
+    return getAffinityBadge(pct);
+  }, [room.teamScore, room.teamMaxScore]);
+
+  const handleOpenShareModal = () => {
+    const url = getResultCardDataUrl(room, finalAffinityBadge, matchAwards);
+    setSharePreviewUrl(url);
+  };
+
+  const handleNativeShare = async () => {
+    const shared = await shareResultCardNative(
+      room,
+      finalAffinityBadge,
+      matchAwards,
+    );
+    if (!shared) {
+      downloadResultCard(room, finalAffinityBadge, matchAwards);
+    }
+  };
+
+  const handleCopyShareCaption = async () => {
+    try {
+      const caption = buildShareCaption(room, finalAffinityBadge, matchAwards);
+      await navigator.clipboard.writeText(caption);
+      setCaptionCopied(true);
+      window.setTimeout(() => setCaptionCopied(false), 2200);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
+  const openSocialShare = (network: 'whatsapp' | 'x') => {
+    const caption = buildShareCaption(room, finalAffinityBadge, matchAwards);
+    const encoded = encodeURIComponent(caption);
+    const url =
+      network === 'whatsapp'
+        ? `https://wa.me/?text=${encoded}`
+        : `https://twitter.com/intent/tweet?text=${encoded}`;
+    window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
+  const formatTimer = (secs: number) => {
+    const mins = Math.floor(secs / 60);
+    const rem = secs % 60;
+    return `${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+  };
 
   return (
     <div className="safe-screen mx-auto flex w-full max-w-5xl flex-col px-3 py-4 sm:px-6 sm:py-6">
@@ -214,12 +377,50 @@ export const GameTable: React.FC<GameTableProps> = ({
               Sintonia: {room.teamScore}/{room.teamMaxScore}
             </span>
           )}
+          {remainingSeconds !== null && room.phase === 'guessing' && (
+            <span
+              className={`rounded-full border-2 border-[#0F3554] px-3 py-1 font-display text-xs font-bold tabular-nums shadow-[0_2px_0_#0F3554] ${
+                remainingSeconds <= 10
+                  ? 'animate-pulse bg-[#F06EAA] text-white'
+                  : 'bg-[#DFF5FD] text-[#0F3554]'
+              }`}
+            >
+              {remainingSeconds === 0
+                ? 'Tempo esgotado!'
+                : `⏱ ${formatTimer(remainingSeconds)}`}
+            </span>
+          )}
         </div>
 
         <div className="flex items-center gap-2">
+          {!isPassAndPlay && (
+            <button
+              type="button"
+              onClick={toggleStreamerMode}
+              aria-pressed={streamerMode}
+              title={
+                streamerMode
+                  ? 'Modo Streamer ativo: suas respostas secretas ficam ocultas'
+                  : 'Ativar Modo Streamer para compartilhar tela sem dar spoiler'
+              }
+              className={`press-tactile inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border-2 px-2.5 font-display text-xs font-bold ${
+                streamerMode
+                  ? 'border-[#0F3554] bg-[#C83EA3] text-white shadow-[0_2px_0_#0F3554]'
+                  : 'border-[#0F3554]/20 bg-white text-[#0F3554] hover:border-[#0F3554]'
+              }`}
+            >
+              <HugeiconsIcon
+                icon={streamerMode ? ViewOffIcon : EyeIcon}
+                size={15}
+                strokeWidth={2.4}
+              />
+              <span className="hidden sm:inline">Streamer</span>
+            </button>
+          )}
+
           <button
             type="button"
-            onClick={() => setMuted((prev) => !prev)}
+            onClick={toggleMuted}
             aria-label={muted ? 'Ativar sons' : 'Silenciar sons'}
             className="press-tactile flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border-2 border-[#0F3554]/20 bg-white text-[#0F3554] hover:border-[#0F3554]"
           >
@@ -262,12 +463,81 @@ export const GameTable: React.FC<GameTableProps> = ({
           transition={{ duration: 0.25, ease: [0.23, 1, 0.32, 1] }}
           className="mx-auto w-full max-w-2xl"
         >
-          {isRanker ? (
+          {showPassCurtain && (
+            <div className="ranking-panel rounded-3xl p-7 text-center sm:p-10">
+              <span className="inline-block rounded-full border-2 border-[#0F3554] bg-[#FACB3D] px-3.5 py-1 font-display text-xs font-bold text-[#0F3554]">
+                PASSA O CELULAR • RODADA {round.number}
+              </span>
+              <div
+                style={{ backgroundColor: ranker?.avatarColor ?? '#F06EAA' }}
+                className="mx-auto mt-5 flex h-18 w-18 items-center justify-center rounded-2xl border-[2.5px] border-[#0F3554] font-display text-3xl font-bold text-white shadow-[0_4px_0_#0F3554]"
+              >
+                {ranker?.avatarEmoji ||
+                  ranker?.name.slice(0, 1).toUpperCase() ||
+                  '?'}
+              </div>
+              <h2 className="mt-4 font-display text-2xl font-bold text-[#0F3554] sm:text-3xl">
+                Passe o celular para {ranker?.name}
+              </h2>
+              <p className="mt-2 text-sm font-semibold text-[#1D4E78]/85">
+                Ninguém pode espiar! Só {ranker?.name} pode ver e ordenar as 5
+                cartas agora.
+              </p>
+              <button
+                type="button"
+                onClick={() =>
+                  setPassCurtainDismissedKey(currentPassCurtainKey)
+                }
+                className="btn-party-primary mt-6 inline-flex cursor-pointer items-center gap-2 rounded-2xl px-7 py-4 font-display text-base font-bold sm:text-lg"
+              >
+                <HugeiconsIcon icon={EyeIcon} size={20} strokeWidth={2.4} />
+                Sou {ranker?.name}, ver cartas!
+              </button>
+            </div>
+          )}
+
+          {!showPassCurtain && isRanker && isStreamerShielded && (
+            <StreamerSecretInput
+              cards={round.cards}
+              title="Sua vez de ranquear sem spoiler!"
+              subtitle="A galera vê as cartas A–E na tela compartilhada, mas só você sabe a ordem que está digitando no teclado."
+              submitLabel="Confirmar Meu Ranking Secreto"
+              canMulligan={!round.mulliganUsed}
+              onReplaceThemeCard={onReplaceThemeCard}
+              onCardTap={() => gameSounds.playCardTap(muted)}
+              onOpenVisual={() => setStreamerPeekKey(currentStreamerScopeKey)}
+              onSubmit={(secretOrder) => {
+                gameSounds.playLockIn(muted);
+                setStreamerPeekKey('');
+                onSubmitSecretRanking(secretOrder);
+              }}
+            />
+          )}
+
+          {!showPassCurtain && isRanker && !isStreamerShielded && (
             <div className="ranking-panel rounded-3xl p-5 sm:p-7">
               <div className="mb-5 text-center">
-                <span className="inline-block rounded-full border-2 border-[#0F3554] bg-[#FACB3D] px-3.5 py-1 font-display text-xs font-bold text-[#0F3554]">
-                  SUA VEZ DE SER O RANQUEADOR
-                </span>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <span className="inline-block rounded-full border-2 border-[#0F3554] bg-[#FACB3D] px-3.5 py-1 font-display text-xs font-bold text-[#0F3554]">
+                    {isPassAndPlay
+                      ? `VEZ DE ${(ranker?.name ?? 'RANQUEADOR').toUpperCase()}`
+                      : 'SUA VEZ DE SER O RANQUEADOR'}
+                  </span>
+                  {streamerMode && !isPassAndPlay && (
+                    <button
+                      type="button"
+                      onClick={() => setStreamerPeekKey('')}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-full border-2 border-[#0F3554] bg-[#C83EA3] px-3 py-1 font-display text-[11px] font-bold text-white"
+                    >
+                      <HugeiconsIcon
+                        icon={ViewOffIcon}
+                        size={12}
+                        strokeWidth={2.5}
+                      />
+                      Ocultar tela
+                    </button>
+                  )}
+                </div>
                 <div className="callout-secret mx-auto mt-3 inline-block -rotate-1 rounded-2xl px-4 py-2 text-xs font-extrabold tracking-wide text-white uppercase sm:text-sm">
                   Ordene em segredo,{' '}
                   <span className="text-[#C7E46C]">do que mais ama</span> ao{' '}
@@ -282,10 +552,48 @@ export const GameTable: React.FC<GameTableProps> = ({
                 onCardTap={() => gameSounds.playCardTap(muted)}
               />
 
+              {/* Mulligan (Swap 1 Card, 1x per round) */}
+              {!round.mulliganUsed && (
+                <div className="mt-4 rounded-2xl border-2 border-dashed border-[#0F3554]/18 bg-[#FFF8EA]/80 p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-extrabold text-[#1D4E78]">
+                      Não conhece algum tema? Você pode trocar 1 carta.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowMulliganPicker((prev) => !prev)}
+                      className="press-tactile inline-flex cursor-pointer items-center gap-1 rounded-xl border-2 border-[#0F3554] bg-white px-3 py-1 font-display text-xs font-bold text-[#0F3554] shadow-[0_2px_0_#0F3554]"
+                    >
+                      <HugeiconsIcon
+                        icon={RefreshIcon}
+                        size={13}
+                        strokeWidth={2.5}
+                      />
+                      {showMulliganPicker ? 'Cancelar' : 'Trocar 1 carta'}
+                    </button>
+                  </div>
+
+                  {showMulliganPicker && (
+                    <div className="mt-2.5 flex flex-wrap gap-1.5">
+                      {round.cards.map((card) => (
+                        <button
+                          key={card.id}
+                          type="button"
+                          onClick={() => onReplaceThemeCard(card.id)}
+                          className="press-tactile cursor-pointer rounded-xl border border-[#0F3554]/25 bg-white px-2.5 py-1.5 text-left text-xs font-bold text-[#0F3554] hover:border-[#F06EAA] hover:bg-[#FDE3F0]"
+                        >
+                          ↻ {card.text}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
               <button
                 type="button"
                 onClick={handleLockSecret}
-                className="btn-party-primary mt-6 flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl py-4 font-display text-base font-bold sm:text-lg"
+                className="btn-party-primary mt-5 flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl py-4 font-display text-base font-bold sm:text-lg"
               >
                 <HugeiconsIcon
                   icon={CheckmarkCircle02Icon}
@@ -295,13 +603,17 @@ export const GameTable: React.FC<GameTableProps> = ({
                 Confirmar Meu Ranking Secreto
               </button>
             </div>
-          ) : (
+          )}
+
+          {!showPassCurtain && !isRanker && (
             <div className="ranking-panel rounded-3xl p-5 text-center sm:p-7">
               <div
                 className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl border-2 border-[#0F3554] font-display text-2xl font-bold text-white shadow-[0_3px_0_#0F3554]"
                 style={{ backgroundColor: ranker?.avatarColor ?? '#F06EAA' }}
               >
-                {ranker?.name.slice(0, 1).toUpperCase() ?? '?'}
+                {ranker?.avatarEmoji ||
+                  ranker?.name.slice(0, 1).toUpperCase() ||
+                  '?'}
               </div>
 
               <h2 className="font-display text-2xl font-bold text-[#0F3554]">
@@ -353,9 +665,21 @@ export const GameTable: React.FC<GameTableProps> = ({
                 })}
               </div>
 
-              <div className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#FDE3F0] px-4 py-2 text-xs font-extrabold text-[#9E245E]">
-                <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-[#F06EAA]" />
-                Aguardando {ranker?.name} confirmar a ordem secreta...
+              <div className="mt-6 flex flex-col items-center gap-3">
+                <div className="inline-flex items-center gap-2 rounded-full bg-[#FDE3F0] px-4 py-2 text-xs font-extrabold text-[#9E245E]">
+                  <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-[#F06EAA]" />
+                  Aguardando {ranker?.name} confirmar a ordem secreta...
+                </div>
+
+                {isHost && (
+                  <button
+                    type="button"
+                    onClick={onSkipCurrentRanker}
+                    className="cursor-pointer text-xs font-extrabold text-[#1D4E78]/80 underline-offset-2 hover:text-[#0F3554] hover:underline"
+                  >
+                    {ranker?.name} caiu da call? Pular vez do Ranqueador
+                  </button>
+                )}
               </div>
             </div>
           )}
@@ -371,250 +695,363 @@ export const GameTable: React.FC<GameTableProps> = ({
           transition={{ duration: 0.25, ease: [0.23, 1, 0.32, 1] }}
           className="mx-auto w-full max-w-2xl"
         >
-          {isRanker ? (
-            <div className="ranking-panel rounded-3xl p-5 sm:p-7">
-              <div className="mb-5 text-center">
-                <span className="inline-block rounded-full border-2 border-[#0F3554] bg-[#5EC4E8] px-3.5 py-1 font-display text-xs font-bold text-[#0F3554]">
-                  AGORA É A VEZ DA GALERA ADIVINHAR
-                </span>
-                <h2 className="mt-2 font-display text-2xl font-bold text-[#0F3554]">
-                  {isCoop
-                    ? 'Acompanhe o debate do grupo'
-                    : 'Os jogadores estão enviando seus palpites'}
-                </h2>
-                <p className="mt-1 text-sm font-semibold text-[#1D4E78]/85">
-                  {isCoop
-                    ? 'Não dê spoiler! Quando o grupo chegar em um consenso, clique em Revelar.'
-                    : `${submittedCount} de ${guessers.length} jogadores já enviaram seus palpites.`}
-                </p>
-              </div>
+          {showPassCurtain && (
+            <div className="ranking-panel rounded-3xl p-7 text-center sm:p-10">
+              <span className="inline-block rounded-full border-2 border-[#0F3554] bg-[#5EC4E8] px-3.5 py-1 font-display text-xs font-bold text-[#0F3554]">
+                RANKING SECRETO TRAVADO!
+              </span>
+              <h2 className="mt-4 font-display text-2xl font-bold text-[#0F3554] sm:text-3xl">
+                Passe o celular para a mesa debater
+              </h2>
+              <p className="mt-2 text-sm font-semibold text-[#1D4E78]/85">
+                {ranker?.name}, nada de dar spoiler! Agora a galera monta junto
+                o palpite da ordem de 1º a 5º.
+              </p>
+              <button
+                type="button"
+                onClick={() =>
+                  setPassCurtainDismissedKey(currentPassCurtainKey)
+                }
+                className="btn-party-sky mt-6 inline-flex cursor-pointer items-center gap-2 rounded-2xl px-7 py-4 font-display text-base font-bold sm:text-lg"
+              >
+                Mesa pronta, montar palpite!
+                <HugeiconsIcon
+                  icon={ArrowRight01Icon}
+                  size={20}
+                  strokeWidth={2.4}
+                />
+              </button>
+            </div>
+          )}
 
-              {/* Live view of group consensus in Coop mode */}
-              {isCoop && (
-                <div className="mb-5 rounded-2xl border-2 border-[#0F3554]/10 bg-[#FFF8F9] p-4">
-                  <p className="mb-3 text-center text-xs font-extrabold tracking-wider text-[#C94483] uppercase">
-                    Palpite atual da mesa (ao vivo)
+          {!showPassCurtain &&
+            (isRanker && !isPassAndPlay ? (
+              <div className="ranking-panel rounded-3xl p-5 sm:p-7">
+                <div className="mb-5 text-center">
+                  <span className="inline-block rounded-full border-2 border-[#0F3554] bg-[#5EC4E8] px-3.5 py-1 font-display text-xs font-bold text-[#0F3554]">
+                    AGORA É A VEZ DA GALERA ADIVINHAR
+                  </span>
+                  <h2 className="mt-2 font-display text-2xl font-bold text-[#0F3554]">
+                    {isCoop
+                      ? 'Acompanhe o debate do grupo'
+                      : 'Os jogadores estão enviando seus palpites'}
+                  </h2>
+                  <p className="mt-1 text-sm font-semibold text-[#1D4E78]/85">
+                    {isCoop
+                      ? 'Não dê spoiler! Quando o grupo chegar em um consenso, clique em Revelar.'
+                      : `${submittedCount} de ${guessers.length} jogadores já enviaram seus palpites.`}
                   </p>
-                  <div className="space-y-2">
-                    {round.groupGuess.map((cardId, idx) => {
-                      const card = cardMap.get(cardId);
-                      const slot = PODIUM_META[idx];
-                      if (!card || !slot) return null;
-                      return (
-                        <motion.div
-                          key={cardId}
-                          layout="position"
-                          transition={{
-                            type: 'spring',
-                            stiffness: 480,
-                            damping: 36,
-                          }}
-                          className="flex items-center gap-2.5 rounded-xl border border-[#0F3554]/12 bg-white px-3 py-2"
-                        >
-                          <span
-                            style={{
-                              backgroundColor: slot.bg,
-                              color: slot.textOnBg,
+                </div>
+
+                {/* Live view of group consensus in Coop mode */}
+                {isCoop && (
+                  <div className="mb-5 rounded-2xl border-2 border-[#0F3554]/10 bg-[#FFF8F9] p-4">
+                    <p className="mb-3 text-center text-xs font-extrabold tracking-wider text-[#C94483] uppercase">
+                      Palpite atual da mesa (ao vivo)
+                    </p>
+                    <div className="space-y-2">
+                      {round.groupGuess.map((cardId, idx) => {
+                        const card = cardMap.get(cardId);
+                        const slot = PODIUM_META[idx];
+                        if (!card || !slot) return null;
+                        return (
+                          <motion.div
+                            key={cardId}
+                            layout="position"
+                            transition={{
+                              type: 'spring',
+                              stiffness: 480,
+                              damping: 36,
                             }}
-                            className="flex h-7 w-9 shrink-0 items-center justify-center rounded-lg border-2 border-[#0F3554] font-display text-xs font-bold tabular-nums"
+                            className="flex items-center gap-2.5 rounded-xl border border-[#0F3554]/12 bg-white px-3 py-2"
                           >
-                            {slot.rank}
-                          </span>
-                          <span className="font-display text-sm font-bold text-[#0F3554]">
-                            {card.text}
-                          </span>
-                        </motion.div>
-                      );
-                    })}
+                            <span
+                              style={{
+                                backgroundColor: slot.bg,
+                                color: slot.textOnBg,
+                              }}
+                              className="flex h-7 w-9 shrink-0 items-center justify-center rounded-lg border-2 border-[#0F3554] font-display text-xs font-bold tabular-nums"
+                            >
+                              {slot.rank}
+                            </span>
+                            <span className="font-display text-sm font-bold text-[#0F3554]">
+                              {card.text}
+                            </span>
+                          </motion.div>
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
 
-              {/* Competitive guessers progress */}
-              {!isCoop && (
-                <div className="mb-5 flex flex-wrap justify-center gap-2">
-                  {guessers.map((p) => {
-                    const done = Boolean(round.guesses[p.id]);
-                    return (
-                      <div
-                        key={p.id}
-                        className={`inline-flex items-center gap-2 rounded-full border-2 px-3 py-1.5 text-xs font-extrabold ${
-                          done
-                            ? 'border-[#0F3554] bg-[#F0F9D4] text-[#0F3554]'
-                            : 'border-[#0F3554]/15 bg-white text-[#0F3554]/60'
-                        }`}
-                      >
-                        <span
-                          style={{ backgroundColor: p.avatarColor }}
-                          className="h-3 w-3 rounded-full"
-                        />
-                        <span>{p.name}</span>
-                        {done ? (
-                          <HugeiconsIcon
-                            icon={Tick02Icon}
-                            size={14}
-                            strokeWidth={2.8}
-                          />
-                        ) : (
-                          <span>...</span>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-
-              {/* Toggleable Secret Order Peek */}
-              <div className="mb-5 rounded-2xl border-2 border-dashed border-[#0F3554]/20 bg-white/80 p-3.5">
-                <button
-                  type="button"
-                  onClick={() => setShowSecretPreview((prev) => !prev)}
-                  className="flex w-full cursor-pointer items-center justify-center gap-2 text-xs font-extrabold text-[#1D4E78]"
-                >
-                  <HugeiconsIcon
-                    icon={showSecretPreview ? ViewOffIcon : EyeIcon}
-                    size={16}
-                    strokeWidth={2.3}
-                  />
-                  {showSecretPreview
-                    ? 'Esconder meu ranking secreto'
-                    : 'Espiar meu ranking secreto (cuidado se estiver compartilhando tela)'}
-                </button>
-                {showSecretPreview && (
-                  <div className="mt-3 space-y-1.5">
-                    {round.secretOrder.map((cardId, idx) => {
-                      const card = cardMap.get(cardId);
-                      const slot = PODIUM_META[idx];
-                      if (!card || !slot) return null;
+                {/* Competitive guessers progress */}
+                {!isCoop && (
+                  <div className="mb-5 flex flex-wrap justify-center gap-2">
+                    {guessers.map((p) => {
+                      const done = Boolean(round.guesses[p.id]);
                       return (
                         <div
-                          key={cardId}
-                          className="flex items-center gap-2 text-xs font-bold text-[#0F3554]"
+                          key={p.id}
+                          className={`inline-flex items-center gap-2 rounded-full border-2 px-3 py-1.5 text-xs font-extrabold ${
+                            done
+                              ? 'border-[#0F3554] bg-[#F0F9D4] text-[#0F3554]'
+                              : 'border-[#0F3554]/15 bg-white text-[#0F3554]/60'
+                          }`}
                         >
                           <span
-                            style={{
-                              backgroundColor: slot.bg,
-                              color: slot.textOnBg,
-                            }}
-                            className="inline-flex h-6 w-7 items-center justify-center rounded-md border border-[#0F3554] font-display text-[11px] tabular-nums"
-                          >
-                            {slot.rank}
-                          </span>
-                          <span>{card.text}</span>
+                            style={{ backgroundColor: p.avatarColor }}
+                            className="h-3 w-3 rounded-full"
+                          />
+                          <span>{p.name}</span>
+                          {done ? (
+                            <HugeiconsIcon
+                              icon={Tick02Icon}
+                              size={14}
+                              strokeWidth={2.8}
+                            />
+                          ) : (
+                            <span>...</span>
+                          )}
                         </div>
                       );
                     })}
                   </div>
                 )}
-              </div>
 
-              <button
-                type="button"
-                onClick={onStartReveal}
-                className="btn-party-primary flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl py-4 font-display text-base font-bold sm:text-lg"
-              >
-                <HugeiconsIcon
-                  icon={SparklesIcon}
-                  size={22}
-                  strokeWidth={2.3}
-                />
-                Hora da Revelação!
-              </button>
-            </div>
-          ) : (
-            <div className="ranking-panel rounded-3xl p-5 sm:p-7">
-              <div className="mb-5 text-center">
-                <span className="inline-block rounded-full border-2 border-[#0F3554] bg-[#B8D959] px-3.5 py-1 font-display text-xs font-bold text-[#0F3554]">
-                  {isCoop
-                    ? 'PALPITE EM GRUPO (AO VIVO)'
-                    : 'SEU PALPITE SECRETO'}
-                </span>
-                <h2 className="mt-2 font-display text-2xl font-bold text-[#0F3554]">
-                  Como <span className="text-[#C94483]">{ranker?.name}</span>{' '}
-                  ordenou os temas?
-                </h2>
-                <p className="mt-1 text-sm font-semibold text-[#1D4E78]/85">
-                  {isCoop
-                    ? 'Debatam juntos e movam as cartas — todo mundo vê as mudanças em tempo real.'
-                    : 'Monte a ordem que você acha que o Ranqueador escolheu.'}
-                </p>
-              </div>
-
-              {isCoop ? (
-                <>
-                  <RankingOrderBuilder
-                    cards={round.cards}
-                    order={round.groupGuess}
-                    onChange={onUpdateGroupGuess}
-                    onCardTap={() => gameSounds.playCardTap(muted)}
-                  />
-
-                  <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
-                    <button
-                      type="button"
-                      onClick={onStartReveal}
-                      className="btn-party-primary flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-2xl py-3.5 font-display text-base font-bold"
-                    >
+                {/* Toggleable Secret Order Peek (Blocked when Streamer Mode is ON) */}
+                <div className="mb-5 rounded-2xl border-2 border-dashed border-[#0F3554]/20 bg-white/80 p-3.5">
+                  {streamerMode ? (
+                    <div className="flex items-center justify-center gap-2 text-xs font-extrabold text-[#9E245E]">
                       <HugeiconsIcon
-                        icon={SparklesIcon}
-                        size={20}
-                        strokeWidth={2.3}
-                      />
-                      Fechar Consenso e Revelar!
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <RankingOrderBuilder
-                    cards={round.cards}
-                    order={myCompetitiveGuess?.order ?? localOrder}
-                    disabled={Boolean(myCompetitiveGuess)}
-                    onChange={setLocalOrder}
-                    onCardTap={() => gameSounds.playCardTap(muted)}
-                  />
-
-                  {myCompetitiveGuess ? (
-                    <div className="mt-5 rounded-2xl border-2 border-[#0F3554] bg-[#F0F9D4] p-4 text-center">
-                      <p className="font-display text-base font-bold text-[#0F3554]">
-                        Palpite enviado ({submittedCount}/{guessers.length})
-                      </p>
-                      <p className="mt-0.5 text-xs font-semibold text-[#0F3554]/75">
-                        Aguardando {ranker?.name} iniciar a revelação...
-                      </p>
-                      {isHost && (
-                        <button
-                          type="button"
-                          onClick={onStartReveal}
-                          className="btn-party-primary mt-3 inline-flex cursor-pointer items-center gap-2 rounded-xl px-5 py-2.5 font-display text-sm font-bold"
-                        >
-                          <HugeiconsIcon
-                            icon={SparklesIcon}
-                            size={18}
-                            strokeWidth={2.3}
-                          />
-                          Revelar Agora
-                        </button>
-                      )}
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={handleSendCompetitiveGuess}
-                      className="btn-party-primary mt-6 flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl py-4 font-display text-base font-bold sm:text-lg"
-                    >
-                      <HugeiconsIcon
-                        icon={CheckmarkCircle02Icon}
-                        size={22}
+                        icon={ViewOffIcon}
+                        size={16}
                         strokeWidth={2.4}
                       />
-                      Enviar Meu Palpite
-                    </button>
+                      Ranking secreto oculto pelo Modo Streamer (sem spoilers!)
+                    </div>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setShowSecretPreview((prev) => !prev)}
+                        className="flex w-full cursor-pointer items-center justify-center gap-2 text-xs font-extrabold text-[#1D4E78]"
+                      >
+                        <HugeiconsIcon
+                          icon={showSecretPreview ? ViewOffIcon : EyeIcon}
+                          size={16}
+                          strokeWidth={2.3}
+                        />
+                        {showSecretPreview
+                          ? 'Esconder meu ranking secreto'
+                          : 'Espiar meu ranking secreto'}
+                      </button>
+                      {showSecretPreview && (
+                        <div className="mt-3 space-y-1.5">
+                          {round.secretOrder.map((cardId, idx) => {
+                            const card = cardMap.get(cardId);
+                            const slot = PODIUM_META[idx];
+                            if (!card || !slot) return null;
+                            return (
+                              <div
+                                key={cardId}
+                                className="flex items-center gap-2 text-xs font-bold text-[#0F3554]"
+                              >
+                                <span
+                                  style={{
+                                    backgroundColor: slot.bg,
+                                    color: slot.textOnBg,
+                                  }}
+                                  className="inline-flex h-6 w-7 items-center justify-center rounded-md border border-[#0F3554] font-display text-[11px] tabular-nums"
+                                >
+                                  {slot.rank}
+                                </span>
+                                <span>{card.text}</span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </>
                   )}
-                </>
-              )}
-            </div>
-          )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={onStartReveal}
+                  className="btn-party-primary flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl py-4 font-display text-base font-bold sm:text-lg"
+                >
+                  <HugeiconsIcon
+                    icon={SparklesIcon}
+                    size={22}
+                    strokeWidth={2.3}
+                  />
+                  Hora da Revelação!
+                </button>
+              </div>
+            ) : (
+              <div className="ranking-panel rounded-3xl p-5 sm:p-7">
+                <div className="mb-5 text-center">
+                  <span className="inline-block rounded-full border-2 border-[#0F3554] bg-[#B8D959] px-3.5 py-1 font-display text-xs font-bold text-[#0F3554]">
+                    {isCoop
+                      ? 'PALPITE EM GRUPO (AO VIVO)'
+                      : 'SEU PALPITE SECRETO'}
+                  </span>
+                  <h2 className="mt-2 font-display text-2xl font-bold text-[#0F3554]">
+                    Como <span className="text-[#C94483]">{ranker?.name}</span>{' '}
+                    ordenou os temas?
+                  </h2>
+                  <p className="mt-1 text-sm font-semibold text-[#1D4E78]/85">
+                    {isCoop
+                      ? 'Debatam juntos e movam as cartas — todo mundo vê as mudanças em tempo real.'
+                      : 'Monte a ordem que você acha que o Ranqueador escolheu.'}
+                  </p>
+                </div>
+
+                {isCoop && (
+                  <>
+                    <RankingOrderBuilder
+                      cards={round.cards}
+                      order={round.groupGuess}
+                      onChange={onUpdateGroupGuess}
+                      onCardTap={() => gameSounds.playCardTap(muted)}
+                    />
+
+                    <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
+                      <button
+                        type="button"
+                        onClick={onStartReveal}
+                        className="btn-party-primary flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-2xl py-3.5 font-display text-base font-bold"
+                      >
+                        <HugeiconsIcon
+                          icon={SparklesIcon}
+                          size={20}
+                          strokeWidth={2.3}
+                        />
+                        Fechar Consenso e Revelar!
+                      </button>
+                    </div>
+                  </>
+                )}
+
+                {!isCoop && isStreamerShielded && !myCompetitiveGuess && (
+                  <StreamerSecretInput
+                    cards={round.cards}
+                    title={`Como ${ranker?.name ?? 'o Ranqueador'} ordenou?`}
+                    subtitle="Digite as letras A–E no teclado na ordem do seu palpite sem revelar na tela compartilhada."
+                    submitLabel="Enviar Meu Palpite Secreto"
+                    onCardTap={() => gameSounds.playCardTap(muted)}
+                    onOpenVisual={() =>
+                      setStreamerPeekKey(currentStreamerScopeKey)
+                    }
+                    onSubmit={(guessOrder) => {
+                      gameSounds.playLockIn(muted);
+                      setStreamerPeekKey('');
+                      onSubmitCompetitiveGuess(guessOrder);
+                    }}
+                  />
+                )}
+
+                {!isCoop && isStreamerShielded && myCompetitiveGuess && (
+                  <div className="rounded-2xl border-2 border-dashed border-[#C83EA3]/45 bg-[#FDE3F0]/55 p-6 text-center">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#0F3554] bg-[#C83EA3] px-3 py-1 font-display text-[11px] font-bold text-white">
+                      <HugeiconsIcon
+                        icon={ViewOffIcon}
+                        size={13}
+                        strokeWidth={2.4}
+                      />
+                      MODO STREAMER
+                    </span>
+                    <p className="mt-3 font-display text-base font-bold text-[#0F3554]">
+                      Palpite secreto enviado ({submittedCount}/
+                      {guessers.length})
+                    </p>
+                    <p className="mt-1 text-xs font-semibold text-[#1D4E78]/85">
+                      Seu palpite está protegido até a revelação.
+                    </p>
+                    {isHost && (
+                      <button
+                        type="button"
+                        onClick={onStartReveal}
+                        className="btn-party-primary mt-4 inline-flex cursor-pointer items-center gap-2 rounded-xl px-5 py-2.5 font-display text-sm font-bold"
+                      >
+                        <HugeiconsIcon
+                          icon={SparklesIcon}
+                          size={18}
+                          strokeWidth={2.3}
+                        />
+                        Revelar Agora
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {!isCoop && !isStreamerShielded && (
+                  <>
+                    {streamerMode && !myCompetitiveGuess && (
+                      <div className="mb-3 flex justify-end">
+                        <button
+                          type="button"
+                          onClick={() => setStreamerPeekKey('')}
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-full border-2 border-[#0F3554] bg-[#C83EA3] px-3 py-1 font-display text-[11px] font-bold text-white"
+                        >
+                          <HugeiconsIcon
+                            icon={ViewOffIcon}
+                            size={12}
+                            strokeWidth={2.5}
+                          />
+                          Ocultar tela
+                        </button>
+                      </div>
+                    )}
+                    <RankingOrderBuilder
+                      cards={round.cards}
+                      order={myCompetitiveGuess?.order ?? localOrder}
+                      disabled={Boolean(myCompetitiveGuess)}
+                      onChange={setLocalOrder}
+                      onCardTap={() => gameSounds.playCardTap(muted)}
+                    />
+
+                    {myCompetitiveGuess ? (
+                      <div className="mt-5 rounded-2xl border-2 border-[#0F3554] bg-[#F0F9D4] p-4 text-center">
+                        <p className="font-display text-base font-bold text-[#0F3554]">
+                          Palpite enviado ({submittedCount}/{guessers.length})
+                        </p>
+                        <p className="mt-0.5 text-xs font-semibold text-[#0F3554]/75">
+                          Aguardando {ranker?.name} iniciar a revelação...
+                        </p>
+                        {isHost && (
+                          <button
+                            type="button"
+                            onClick={onStartReveal}
+                            className="btn-party-primary mt-3 inline-flex cursor-pointer items-center gap-2 rounded-xl px-5 py-2.5 font-display text-sm font-bold"
+                          >
+                            <HugeiconsIcon
+                              icon={SparklesIcon}
+                              size={18}
+                              strokeWidth={2.3}
+                            />
+                            Revelar Agora
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleSendCompetitiveGuess}
+                        className="btn-party-primary mt-6 flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl py-4 font-display text-base font-bold sm:text-lg"
+                      >
+                        <HugeiconsIcon
+                          icon={CheckmarkCircle02Icon}
+                          size={22}
+                          strokeWidth={2.4}
+                        />
+                        Enviar Meu Palpite
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+            ))}
         </motion.main>
       )}
 
@@ -980,6 +1417,37 @@ export const GameTable: React.FC<GameTableProps> = ({
               </div>
             )}
 
+            {/* Match Awards & Highlights */}
+            {matchAwards.length > 0 && (
+              <div className="mt-6 text-left">
+                <h3 className="mb-2.5 text-center font-display text-sm font-bold tracking-wider text-[#1D4E78] uppercase">
+                  Destaques da Partida
+                </h3>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                  {matchAwards.map((award) => (
+                    <div
+                      key={award.id}
+                      style={{ backgroundColor: award.softBg }}
+                      className="rounded-2xl border-2 border-[#0F3554] p-3 text-center shadow-[0_3px_0_#0F3554]"
+                    >
+                      <span
+                        style={{ color: award.accent }}
+                        className="block text-[10px] font-extrabold tracking-wider uppercase"
+                      >
+                        {award.label}
+                      </span>
+                      <p className="mt-1 truncate font-display text-sm font-bold text-[#0F3554]">
+                        {award.winner}
+                      </p>
+                      <p className="mt-0.5 text-[11px] font-bold text-[#1D4E78]/85">
+                        {award.detail}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* Round History Recap */}
             {room.history.length > 0 && (
               <div className="mt-6 text-left">
@@ -1032,7 +1500,19 @@ export const GameTable: React.FC<GameTableProps> = ({
               </div>
             )}
 
-            <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
+            <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row sm:flex-wrap">
+              <button
+                type="button"
+                onClick={handleOpenShareModal}
+                className="btn-party-lime inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl px-6 py-3.5 font-display text-base font-bold"
+              >
+                <HugeiconsIcon
+                  icon={SparklesIcon}
+                  size={19}
+                  strokeWidth={2.4}
+                />
+                Compartilhar Pódio
+              </button>
               {isHost && (
                 <button
                   type="button"
@@ -1058,6 +1538,113 @@ export const GameTable: React.FC<GameTableProps> = ({
           </div>
         </motion.main>
       )}
+
+      {/* Share Podium Card Modal */}
+      <AnimatePresence>
+        {sharePreviewUrl && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            onClick={() => setSharePreviewUrl(null)}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F3554]/55 p-4 backdrop-blur-sm"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.94, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.94, y: 8 }}
+              transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
+              onClick={(e) => e.stopPropagation()}
+              className="ranking-panel relative flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-3xl p-5"
+            >
+              <button
+                type="button"
+                onClick={() => setSharePreviewUrl(null)}
+                aria-label="Fechar compartilhamento"
+                className="press-tactile absolute top-3.5 right-3.5 z-10 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[#FCE4EC] text-[#0F3554] hover:bg-[#F06EAA] hover:text-white"
+              >
+                <HugeiconsIcon
+                  icon={Cancel01Icon}
+                  size={16}
+                  strokeWidth={2.4}
+                />
+              </button>
+
+              <h3 className="font-display text-lg font-bold text-[#0F3554]">
+                Compartilhar Resultado
+              </h3>
+              <p className="text-xs font-semibold text-[#1D4E78]/85">
+                Pronto para Stories, WhatsApp ou X!
+              </p>
+
+              {/* Generated Podium Card Preview */}
+              <div className="mt-3 flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-2xl border-2 border-[#0F3554]/15 bg-[#FFF8EA] p-2">
+                <img
+                  src={sharePreviewUrl}
+                  alt="Card do pódio final de O Jogo do Ranking"
+                  className="max-h-[48dvh] w-auto rounded-xl object-contain shadow-md"
+                />
+              </div>
+
+              {/* Primary Share & Download Row */}
+              <div className="mt-4 grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handleNativeShare()}
+                  className="btn-party-primary inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-2xl px-4 font-display text-xs font-bold sm:text-sm"
+                >
+                  <HugeiconsIcon
+                    icon={SparklesIcon}
+                    size={16}
+                    strokeWidth={2.4}
+                  />
+                  Compartilhar
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    downloadResultCard(room, finalAffinityBadge, matchAwards)
+                  }
+                  className="btn-party-lime inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-2xl px-4 font-display text-xs font-bold sm:text-sm"
+                >
+                  Baixar PNG
+                </button>
+              </div>
+
+              {/* Direct Social Network Buttons */}
+              <div className="mt-2.5 grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  onClick={() => openSocialShare('whatsapp')}
+                  className="press-tactile cursor-pointer rounded-xl border-2 border-[#0F3554] bg-[#DCF8C6] py-2 font-display text-xs font-bold text-[#0F3554] shadow-[0_2px_0_#0F3554] hover:brightness-95"
+                >
+                  WhatsApp
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openSocialShare('x')}
+                  className="press-tactile cursor-pointer rounded-xl border-2 border-[#0F3554] bg-[#0F3554] py-2 font-display text-xs font-bold text-white shadow-[0_2px_0_#0F3554] hover:brightness-110"
+                >
+                  Postar no X
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleCopyShareCaption()}
+                  className="btn-party-white inline-flex cursor-pointer items-center justify-center gap-1 rounded-xl py-2 font-display text-xs font-bold"
+                >
+                  <HugeiconsIcon
+                    icon={captionCopied ? CheckmarkCircle02Icon : Copy01Icon}
+                    size={13}
+                    strokeWidth={2.4}
+                  />
+                  {captionCopied ? 'Copiado!' : 'Texto'}
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

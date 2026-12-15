@@ -40,13 +40,19 @@ export function App() {
     error,
     passwordRequired,
     createRoom,
+    createPassAndPlayRoom,
     joinRoom,
     leaveRoom,
     deleteRoom,
     addBot,
-    removeBot,
+    addLocalPlayer,
+    kickPlayer,
+    shufflePlayersOrder,
+    transferHost,
     updateConfig,
     startNextRound,
+    replaceThemeCard,
+    skipCurrentRanker,
     submitSecretRanking,
     updateGroupGuess,
     submitCompetitiveGuess,
@@ -123,6 +129,7 @@ export function App() {
           error={error}
           passwordRequired={passwordRequired}
           onCreateRoom={createRoom}
+          onCreatePassAndPlay={createPassAndPlayRoom}
           onJoinRoom={joinRoom}
         />
       );
@@ -132,11 +139,15 @@ export function App() {
       return (
         <LobbyScreen
           room={room}
+          playerId={playerId}
           isHost={isHost}
           isDemoMode={isDemoMode}
           onUpdateConfig={updateConfig}
           onAddBot={addBot}
-          onRemoveBot={removeBot}
+          onAddLocalPlayer={addLocalPlayer}
+          onKickPlayer={kickPlayer}
+          onShufflePlayers={shufflePlayersOrder}
+          onTransferHost={transferHost}
           onStartGame={startNextRound}
           onLeave={handleLeaveRoom}
           onDeleteRoom={handleDeleteRoom}
@@ -151,6 +162,8 @@ export function App() {
         isHost={isHost}
         isRanker={isRanker}
         totalRounds={totalRounds}
+        onReplaceThemeCard={replaceThemeCard}
+        onSkipCurrentRanker={skipCurrentRanker}
         onSubmitSecretRanking={submitSecretRanking}
         onUpdateGroupGuess={updateGroupGuess}
         onSubmitCompetitiveGuess={submitCompetitiveGuess}
