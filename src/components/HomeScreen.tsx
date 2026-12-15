@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import {
   AddCircleIcon,
@@ -103,6 +103,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const [showRules, setShowRules] = useState(false);
   const [rulesTab, setRulesTab] = useState<'online' | 'pass'>('online');
   const [sampleIndex, setSampleIndex] = useState(0);
+
+  useEffect(() => {
+    if (!showRules) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowRules(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showRules]);
 
   const currentSample = SHOWCASE_SAMPLES[sampleIndex];
   const avatarInitial = (name.trim() || 'J').slice(0, 1).toUpperCase();
@@ -607,6 +616,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F3554]/45 p-4 backdrop-blur-sm"
           >
             <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="rules-modal-title"
               initial={{ opacity: 0, scale: 0.94, y: 10 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 8 }}
@@ -627,7 +639,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 />
               </button>
 
-              <h2 className="font-display text-2xl font-bold text-[#0F3554]">
+              <h2
+                id="rules-modal-title"
+                className="font-display text-2xl font-bold text-[#0F3554]"
+              >
                 Como Jogar
               </h2>
               <p className="mt-1 text-xs font-bold text-[#C94483] uppercase">

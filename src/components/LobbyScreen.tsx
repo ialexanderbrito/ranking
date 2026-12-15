@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import {
   Add01Icon,
@@ -91,6 +91,15 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
 }) => {
   const [copied, setCopied] = useState(false);
   const [showQr, setShowQr] = useState(false);
+
+  useEffect(() => {
+    if (!showQr) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowQr(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showQr]);
   const [streamerMode, setStreamerMode] = useState(
     () => loadPlayerPrefs().streamerMode,
   );
@@ -485,7 +494,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                           onClick={() => onTransferHost(player.id)}
                           aria-label={`Passar coroa de Host para ${player.name}`}
                           title={`Passar Host para ${player.name}`}
-                          className="press-tactile absolute -top-2 -left-2 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border-2 border-[#0F3554] bg-[#FEF5D1] text-[#8A6500] opacity-0 shadow-[0_2px_0_#0F3554] transition-opacity group-hover:opacity-100 hover:bg-[#FACB3D] hover:text-[#0F3554]"
+                          className="press-tactile absolute -top-2 -left-2 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border-2 border-[#0F3554] bg-[#FEF5D1] text-[#8A6500] opacity-100 shadow-[0_2px_0_#0F3554] transition-opacity hover:bg-[#FACB3D] hover:text-[#0F3554] sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
                         >
                           <HugeiconsIcon
                             icon={CrownIcon}
@@ -1005,28 +1014,29 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
       </main>
 
       {/* FLOATING SPATIAL BOTTOM DOCK */}
-      <footer className="sticky bottom-3 z-30 mt-auto w-full pt-2">
-        <div className="flex flex-wrap items-center gap-2 rounded-[1.75rem] border-[2.5px] border-[#0F3554] bg-white/95 px-2.5 pt-2.5 pb-3.5 shadow-[0_16px_36px_-10px_rgba(15,53,84,0.28),0_4px_0_#0F3554] backdrop-blur-md sm:flex-nowrap sm:gap-3 sm:px-3">
+      <footer className="sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 mt-auto w-full pt-2">
+        <div className="flex flex-col gap-2 rounded-[1.75rem] border-[2.5px] border-[#0F3554] bg-white/95 px-2.5 pt-2.5 pb-3.5 shadow-[0_16px_36px_-10px_rgba(15,53,84,0.28),0_4px_0_#0F3554] backdrop-blur-md sm:flex-row sm:flex-nowrap sm:items-center sm:gap-3 sm:px-3">
           {!isLocalOnly && (
             <div className="flex shrink-0 items-center gap-2">
               <button
                 type="button"
                 onClick={handleCopyInvite}
-                className="btn-party-sky inline-flex h-12 cursor-pointer items-center justify-center gap-1.5 rounded-2xl px-4 font-display text-xs font-bold sm:px-5 sm:text-sm"
+                className="btn-party-sky inline-flex h-12 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-2xl px-4 font-display text-xs font-bold whitespace-nowrap sm:flex-none sm:px-5 sm:text-sm"
               >
                 <HugeiconsIcon
                   icon={copied ? CheckmarkCircle02Icon : Copy01Icon}
                   size={16}
                   strokeWidth={2.4}
+                  className="shrink-0"
                 />
-                <span>{copied ? 'Copiado!' : 'Link'}</span>
+                <span>{copied ? 'Copiado!' : 'Copiar Link'}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setShowQr(true)}
                 aria-label="Mostrar QR Code da sala"
-                className="btn-party-white inline-flex h-12 w-12 cursor-pointer items-center justify-center rounded-2xl"
+                className="btn-party-white inline-flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-2xl"
               >
                 <HugeiconsIcon icon={QrCodeIcon} size={18} strokeWidth={2.3} />
               </button>
@@ -1037,10 +1047,10 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             <button
               type="button"
               onClick={onAddBot}
-              className="btn-party-lime inline-flex h-12 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-2xl px-5 font-display text-xs font-bold sm:text-sm"
+              className="btn-party-lime inline-flex h-12 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-2xl px-5 font-display text-xs font-bold whitespace-nowrap sm:text-sm"
             >
               <HugeiconsIcon icon={Add01Icon} size={16} strokeWidth={2.5} />
-              Bot
+              Adicionar Bot
             </button>
           )}
 
@@ -1049,15 +1059,22 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               type="button"
               disabled={!canStart}
               onClick={onStartGame}
-              className="btn-party-primary flex h-12 min-w-[180px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-2xl px-5 font-display text-sm font-bold disabled:cursor-not-allowed disabled:opacity-50 sm:text-base"
+              className="btn-party-primary flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl px-5 font-display text-sm font-bold whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50 sm:flex-1 sm:text-base"
             >
-              <HugeiconsIcon icon={PlayIcon} size={19} strokeWidth={2.4} />
+              <HugeiconsIcon
+                icon={PlayIcon}
+                size={19}
+                strokeWidth={2.4}
+                className="shrink-0"
+              />
               {canStart ? 'Começar Partida!' : 'Falta +1 jogador'}
             </button>
           ) : (
-            <div className="flex h-12 min-w-[180px] flex-1 items-center justify-center gap-2 rounded-2xl bg-[#FDE3F0] px-4 font-display text-xs font-bold text-[#9E245E] sm:text-sm">
-              <span className="h-2 w-2 animate-pulse rounded-full bg-[#F06EAA]" />
-              Aguardando {hostPlayer?.name ?? 'o Host'} iniciar...
+            <div className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#FDE3F0] px-4 font-display text-xs font-bold text-[#9E245E] sm:flex-1 sm:text-sm">
+              <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[#F06EAA]" />
+              <span className="truncate">
+                Aguardando {hostPlayer?.name ?? 'o Host'} iniciar...
+              </span>
             </div>
           )}
         </div>
@@ -1075,6 +1092,9 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F3554]/45 p-4 backdrop-blur-sm"
           >
             <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="qr-modal-title"
               initial={{ opacity: 0, scale: 0.94 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.94 }}
@@ -1094,7 +1114,10 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                   strokeWidth={2.4}
                 />
               </button>
-              <h3 className="font-display text-lg font-bold text-[#0F3554]">
+              <h3
+                id="qr-modal-title"
+                className="font-display text-lg font-bold text-[#0F3554]"
+              >
                 {streamerMode
                   ? 'Protegido pelo Modo Streamer'
                   : 'Escaneie para entrar'}

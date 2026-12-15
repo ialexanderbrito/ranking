@@ -102,6 +102,35 @@ export function App() {
 
   const route = parseRoute(pathname);
 
+  useEffect(() => {
+    if (!room) {
+      if (route.type === 'invite') {
+        document.title = `Entrar na Sala ${route.code} — O Jogo do Ranking`;
+      } else if (route.type === 'not-found') {
+        document.title = 'Página não encontrada — O Jogo do Ranking';
+      } else {
+        document.title = 'O Jogo do Ranking — Party Game Online';
+      }
+      return;
+    }
+
+    if (room.phase === 'lobby') {
+      document.title = room.isPassAndPlay
+        ? 'Passa o Celular — O Jogo do Ranking'
+        : `Sala ${room.code} — O Jogo do Ranking`;
+      return;
+    }
+
+    if (room.phase === 'finished') {
+      document.title = 'Pódio Final — O Jogo do Ranking';
+      return;
+    }
+
+    if (room.currentRound) {
+      document.title = `Rodada ${room.currentRound.number}/${totalRounds} — O Jogo do Ranking`;
+    }
+  }, [room, route, totalRounds]);
+
   const renderContent = () => {
     if (!room) {
       if (route.type === 'invite') {
