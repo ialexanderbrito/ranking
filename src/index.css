@@ -1,204 +1,284 @@
 @import 'tailwindcss';
 
-:root {
-  color-scheme: dark;
+@theme {
+  --font-display: 'Fredoka', ui-rounded, system-ui, sans-serif;
+  --font-sans: 'Nunito', ui-sans-serif, system-ui, sans-serif;
 
-  --color-primary: #16171d;
-  --color-midnight: #0c0912;
-  --color-slate: #14121a;
-  --color-white: #ffffff;
-  --color-grey: #867e8e;
-  --color-nickel: #3b3440;
+  /* Brand & Canvas (Official O Jogo do Ranking Box Art) */
+  --color-party-pink: #fce4ec;
+  --color-party-cream: #fff8ea;
+  --color-party-blush: #f9d1e0;
+  --color-navy-ink: #0f3554;
+  --color-navy-soft: #1d4e78;
 
-  --color-electric: #6c3bff;
-  --color-electric-bright: #863bff;
-  --color-vite: #b39aff;
-  --color-lavender: #ede6ff;
-  --color-wine: #140033;
-  --color-zest: #22ff73;
-  --color-aqua: #32f3e9;
+  /* 5 Official Podium Colors */
+  --color-podium-1: #f06eaa;
+  --color-podium-1-deep: #c94483;
+  --color-podium-1-soft: #fde3f0;
+
+  --color-podium-2: #b8d959;
+  --color-podium-2-deep: #7a9b1e;
+  --color-podium-2-soft: #f0f9d4;
+
+  --color-podium-3: #5ec4e8;
+  --color-podium-3-deep: #2486ab;
+  --color-podium-3-soft: #dff5fd;
+
+  --color-podium-4: #f48c42;
+  --color-podium-4-deep: #c9641b;
+  --color-podium-4-soft: #fee9d9;
+
+  --color-podium-5: #facb3d;
+  --color-podium-5-deep: #b88700;
+  --color-podium-5-soft: #fef5d1;
+
+  /* Magenta Callout Badge */
+  --color-callout-from: #c83ea3;
+  --color-callout-to: #87238a;
 }
 
-@theme inline {
-  --color-primary: var(--color-primary);
-  --color-midnight: var(--color-midnight);
-  --color-slate: var(--color-slate);
-  --color-grey: var(--color-grey);
-  --color-nickel: var(--color-nickel);
-  --color-electric: var(--color-electric);
-  --color-electric-bright: var(--color-electric-bright);
-  --color-vite: var(--color-vite);
-  --color-lavender: var(--color-lavender);
-  --color-wine: var(--color-wine);
-  --color-zest: var(--color-zest);
-  --color-aqua: var(--color-aqua);
+@layer base {
+  html {
+    overflow-x: clip;
+    -webkit-text-size-adjust: 100%;
+  }
 
-  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--color-party-pink);
+    color: var(--color-navy-ink);
+    overflow-x: clip;
+    min-height: 100dvh;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
+  }
 }
 
-body {
-  background-color: var(--color-primary);
-  color: var(--color-white);
-  font-family: var(--font-sans);
-  line-height: 1.6;
+.safe-screen {
+  min-height: 100dvh;
+  padding-top: max(1rem, env(safe-area-inset-top));
+  padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
+  padding-left: max(0.75rem, env(safe-area-inset-left));
+  padding-right: max(0.75rem, env(safe-area-inset-right));
 }
 
-/* Primary button matching vite.dev glowing violet border */
-.vite-btn-primary {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  border-radius: 0.5rem;
-  padding: 0.5625rem 1.125rem;
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: var(--color-white);
-  background:
-    linear-gradient(180deg, rgba(28, 18, 48, 0.96), rgba(16, 11, 26, 0.98))
-      padding-box,
-    linear-gradient(135deg, #c49bff 0%, #863bff 48%, #5b21b6 100%) border-box;
-  border: 1.5px solid transparent;
+/* Main tactile card surface */
+.ranking-panel {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(12px);
+  border: 2.5px solid #ffffff;
   box-shadow:
-    0 0 22px rgba(134, 59, 255, 0.28),
-    inset 0 1px 0 rgba(237, 230, 255, 0.16);
-  transition:
-    transform 180ms ease,
-    filter 180ms ease,
-    box-shadow 180ms ease;
+    0 16px 36px -12px rgba(15, 53, 84, 0.16),
+    0 3px 0 rgba(15, 53, 84, 0.08);
 }
 
-.vite-btn-primary:hover {
-  transform: scale(1.03);
-  filter: brightness(1.18);
-  box-shadow:
-    0 0 28px rgba(134, 59, 255, 0.42),
-    inset 0 1px 0 rgba(237, 230, 255, 0.25);
-}
-
-.vite-btn-secondary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  border-radius: 0.5rem;
-  padding: 0.5625rem 1.125rem;
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: var(--color-white);
-  background-color: transparent;
-  border: 1px solid var(--color-nickel);
-  transition:
-    background-color 180ms ease,
-    color 180ms ease,
-    border-color 180ms ease,
-    transform 180ms ease;
-}
-
-.vite-btn-secondary:hover {
-  background-color: var(--color-white);
-  color: var(--color-primary);
-  border-color: var(--color-white);
-  transform: scale(1.03);
-}
-
-/* Diagonal vibrant violet light-streak backdrop matching vite.dev terminal cards */
-.vite-streak-panel {
+/* Official Theme Card (Iridescent pastel border matching Image 2) */
+.theme-card-cool {
   background:
-    linear-gradient(
-      125deg,
-      rgba(237, 230, 255, 0.26) 0%,
-      transparent 16%,
-      rgba(134, 59, 255, 0.45) 32%,
-      rgba(74, 14, 180, 0.85) 54%,
-      rgba(179, 154, 255, 0.52) 72%,
-      rgba(108, 59, 255, 0.9) 88%,
-      rgba(237, 230, 255, 0.25) 100%
-    ),
-    radial-gradient(
-      circle at 18% 20%,
-      rgba(196, 155, 255, 0.45),
-      transparent 55%
-    ),
-    linear-gradient(135deg, #4b15cc 0%, #7e14ff 50%, #3d0c99 100%);
+    linear-gradient(#ffffff, #ffffff) padding-box,
+    linear-gradient(135deg, #b888e8 0%, #7ec8f2 52%, #a6e3b6 100%) border-box;
+  border: 3px solid transparent;
+  box-shadow:
+    0 6px 16px -6px rgba(15, 53, 84, 0.16),
+    0 2px 4px rgba(15, 53, 84, 0.06);
 }
 
-/* Isometric 3D Vite chip graphic (pure CSS matching vite.dev hero right column) */
-.vite-iso-scene {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 220px;
-  height: 220px;
+.theme-card-warm {
+  background:
+    linear-gradient(#ffffff, #ffffff) padding-box,
+    linear-gradient(135deg, #f39ab8 0%, #f7b277 52%, #fde073 100%) border-box;
+  border: 3px solid transparent;
+  box-shadow:
+    0 6px 16px -6px rgba(15, 53, 84, 0.16),
+    0 2px 4px rgba(15, 53, 84, 0.06);
 }
 
-.vite-iso-ambient {
-  position: absolute;
-  inset: 14px;
-  border-radius: 9999px;
+.theme-card-inner-cool {
   background: radial-gradient(
-    circle,
-    rgba(134, 59, 255, 0.34) 0%,
-    rgba(126, 20, 255, 0.14) 45%,
-    transparent 72%
+    ellipse at center,
+    rgba(148, 178, 240, 0.26) 0%,
+    rgba(255, 255, 255, 0) 72%
   );
-  filter: blur(26px);
 }
 
-.vite-iso-tile {
-  position: relative;
-  width: 112px;
-  height: 112px;
-  border-radius: 18px;
-  transform: rotateX(56deg) rotateZ(-42deg);
-  transform-style: preserve-3d;
+.theme-card-inner-warm {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(247, 178, 119, 0.26) 0%,
+    rgba(255, 255, 255, 0) 72%
+  );
+}
+
+/* Official Card Back (Sunburst white card with silver-pastel border from Image 2) */
+.ranking-card-back {
   background:
-    radial-gradient(
-      circle at 30% 25%,
-      rgba(179, 154, 255, 0.14),
-      transparent 60%
-    ),
-    linear-gradient(145deg, #1b1826 0%, #0e0c14 100%);
-  border: 1.5px solid rgba(179, 154, 255, 0.42);
+    repeating-conic-gradient(
+        from 0deg at 50% 50%,
+        rgba(210, 224, 242, 0.32) 0deg 12deg,
+        rgba(255, 255, 255, 0.96) 12deg 24deg
+      )
+      padding-box,
+    linear-gradient(135deg, #d7e2f0 0%, #f0f4fa 50%, #c6d6ea 100%) border-box;
+  border: 3px solid transparent;
   box-shadow:
-    -1px 1px 0 #7e22ce,
-    -3px 4px 0 #6c3bff,
-    -5px 7px 0 #5b21b6,
-    -7px 10px 0 #4c1d95,
-    -9px 13px 0 #3b0764,
-    -14px 22px 34px rgba(126, 20, 255, 0.45),
-    0 24px 48px rgba(0, 0, 0, 0.65);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+    0 8px 18px -6px rgba(15, 53, 84, 0.18),
+    0 2px 4px rgba(15, 53, 84, 0.08);
 }
 
-.vite-iso-tile:hover {
-  transform: rotateX(56deg) rotateZ(-42deg) translateZ(8px);
+/* Subtle sunburst inside white podium cards (Images 2 & 3) */
+.podium-card-sunburst {
+  background: repeating-conic-gradient(
+    from 0deg at 50% 70%,
+    rgba(255, 255, 255, 0.96) 0deg 14deg,
+    rgba(245, 240, 244, 0.72) 14deg 28deg
+  );
 }
 
-@keyframes float-chip {
-  0%,
-  100% {
-    transform: translateY(0px);
-  }
-  50% {
-    transform: translateY(-6px);
+/* Trapezoid podium shape matching box art & podium cards */
+.podium-trapezoid {
+  clip-path: polygon(10% 0%, 90% 0%, 100% 100%, 0% 100%);
+}
+
+/* Secret magenta callout ribbon (Image 2) */
+.callout-secret {
+  background: linear-gradient(135deg, #c83ea3 0%, #9b2c99 55%, #7f1f86 100%);
+  border: 2.5px solid #0f3554;
+  box-shadow: 0 4px 0 #0f3554;
+}
+
+/* Tactile 3D Party Buttons */
+.btn-party-primary {
+  background: linear-gradient(180deg, #f57db5 0%, #e55297 100%);
+  border: 2.5px solid #0f3554;
+  box-shadow: 0 4px 0 #0f3554;
+  color: #ffffff;
+  transition:
+    transform 140ms cubic-bezier(0.23, 1, 0.32, 1),
+    box-shadow 140ms cubic-bezier(0.23, 1, 0.32, 1),
+    filter 140ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-party-primary:hover:not(:disabled) {
+    filter: brightness(1.04);
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .vite-iso-float {
-    animation: float-chip 5s ease-in-out infinite;
+.btn-party-primary:active:not(:disabled) {
+  transform: translateY(2px) scale(0.99);
+  box-shadow: 0 2px 0 #0f3554;
+}
+
+.btn-party-sky {
+  background: linear-gradient(180deg, #74d0f0 0%, #44b1db 100%);
+  border: 2.5px solid #0f3554;
+  box-shadow: 0 4px 0 #0f3554;
+  color: #0f3554;
+  transition:
+    transform 140ms cubic-bezier(0.23, 1, 0.32, 1),
+    box-shadow 140ms cubic-bezier(0.23, 1, 0.32, 1),
+    filter 140ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-party-sky:hover:not(:disabled) {
+    filter: brightness(1.04);
   }
+}
+
+.btn-party-sky:active:not(:disabled) {
+  transform: translateY(2px) scale(0.99);
+  box-shadow: 0 2px 0 #0f3554;
+}
+
+.btn-party-lime {
+  background: linear-gradient(180deg, #c7e46c 0%, #a5ca42 100%);
+  border: 2.5px solid #0f3554;
+  box-shadow: 0 4px 0 #0f3554;
+  color: #0f3554;
+  transition:
+    transform 140ms cubic-bezier(0.23, 1, 0.32, 1),
+    box-shadow 140ms cubic-bezier(0.23, 1, 0.32, 1),
+    filter 140ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-party-lime:hover:not(:disabled) {
+    filter: brightness(1.04);
+  }
+}
+
+.btn-party-lime:active:not(:disabled) {
+  transform: translateY(2px) scale(0.99);
+  box-shadow: 0 2px 0 #0f3554;
+}
+
+.btn-party-white {
+  background: #ffffff;
+  border: 2.5px solid #0f3554;
+  box-shadow: 0 3px 0 #0f3554;
+  color: #0f3554;
+  transition:
+    transform 140ms cubic-bezier(0.23, 1, 0.32, 1),
+    box-shadow 140ms cubic-bezier(0.23, 1, 0.32, 1),
+    background-color 140ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-party-white:hover:not(:disabled) {
+    background-color: #fff8fb;
+  }
+}
+
+.btn-party-white:active:not(:disabled) {
+  transform: translateY(1.5px) scale(0.99);
+  box-shadow: 0 1.5px 0 #0f3554;
+}
+
+.press-tactile {
+  transition:
+    transform 140ms cubic-bezier(0.23, 1, 0.32, 1),
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease;
+}
+
+.press-tactile:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+/* Sunburst slow spin */
+@keyframes sunburst-spin {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+.animate-sunburst {
+  animation: sunburst-spin 90s linear infinite;
+}
+
+/* Halftone gold dot pattern (Image 1 box art) */
+.halftone-dots {
+  background-image: radial-gradient(
+    circle,
+    rgba(240, 178, 86, 0.34) 2.5px,
+    transparent 2.5px
+  );
+  background-size: 14px 14px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .vite-iso-float {
+  .animate-sunburst {
     animation: none;
   }
 }
