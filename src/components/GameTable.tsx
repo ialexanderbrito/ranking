@@ -104,6 +104,7 @@ export const GameTable: React.FC<GameTableProps> = ({
   const [streamerMode, setStreamerMode] = useState(
     () => loadPlayerPrefs().streamerMode,
   );
+  const [drawMode] = useState(() => loadPlayerPrefs().drawMode);
   const [streamerPeekKey, setStreamerPeekKey] = useState('');
   const [showSecretPreview, setShowSecretPreview] = useState(false);
   const [showMulliganPicker, setShowMulliganPicker] = useState(false);
@@ -213,7 +214,7 @@ export const GameTable: React.FC<GameTableProps> = ({
     round &&
     !showPassCurtain &&
     isRanker &&
-    (room.config.drawMode ?? 'deck') === 'deck' &&
+    drawMode === 'deck' &&
     deckPickedRoundKey !== roundKey,
   );
 

@@ -1,3 +1,5 @@
+import type { CardDrawMode } from '@/types/game';
+
 export const AVATAR_EMOJIS = [
   '',
   '😎',
@@ -19,6 +21,7 @@ export interface SavedPlayerPrefs {
   avatarEmoji: string;
   muted: boolean;
   streamerMode: boolean;
+  drawMode: CardDrawMode;
 }
 
 const STORAGE_KEY = 'ojogodoranking_prefs_v1';
@@ -29,6 +32,7 @@ const DEFAULT_PREFS: SavedPlayerPrefs = {
   avatarEmoji: '',
   muted: false,
   streamerMode: false,
+  drawMode: 'deck',
 };
 
 export function loadPlayerPrefs(): SavedPlayerPrefs {
@@ -47,6 +51,7 @@ export function loadPlayerPrefs(): SavedPlayerPrefs {
         typeof parsed.avatarEmoji === 'string' ? parsed.avatarEmoji : '',
       muted: Boolean(parsed.muted),
       streamerMode: Boolean(parsed.streamerMode),
+      drawMode: parsed.drawMode === 'auto' ? 'auto' : 'deck',
     };
   } catch {
     return DEFAULT_PREFS;

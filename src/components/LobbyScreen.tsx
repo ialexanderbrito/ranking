@@ -26,7 +26,13 @@ import { QRCodeSVG } from 'qrcode.react';
 
 import { ALL_THEME_CARDS, DECK_META, PODIUM_META } from '@/data/decks';
 import { loadPlayerPrefs, savePlayerPrefs } from '@/lib/playerPrefs';
-import type { DeckId, RoomConfig, RoomState, ScoringMode } from '@/types/game';
+import type {
+  CardDrawMode,
+  DeckId,
+  RoomConfig,
+  RoomState,
+  ScoringMode,
+} from '@/types/game';
 
 import { RankingLogo } from './RankingLogo';
 
@@ -103,7 +109,15 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   const [streamerMode, setStreamerMode] = useState(
     () => loadPlayerPrefs().streamerMode,
   );
+  const [drawMode, setDrawMode] = useState<CardDrawMode>(
+    () => loadPlayerPrefs().drawMode,
+  );
   const [localPlayerName, setLocalPlayerName] = useState('');
+
+  const updateDrawMode = (next: CardDrawMode) => {
+    setDrawMode(next);
+    savePlayerPrefs({ drawMode: next });
+  };
 
   const toggleStreamerMode = () => {
     setStreamerMode((prev) => {
@@ -1016,7 +1030,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                     Sorteio das Cartas
                   </span>
                   <span className="text-[11px] font-extrabold text-[#1D4E78]/75">
-                    {(room.config.drawMode ?? 'deck') === 'deck'
+                    {drawMode === 'deck'
                       ? 'Puxar 5 do baralho'
                       : 'Direto na mão'}
                   </span>
@@ -1024,10 +1038,9 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                 <div className="grid grid-cols-2 gap-1.5 rounded-2xl border-2 border-[#0F3554]/12 bg-[#FCE4EC]/50 p-1">
                   <button
                     type="button"
-                    disabled={!isHost}
-                    onClick={() => onUpdateConfig({ drawMode: 'deck' })}
-                    className={`press-tactile flex cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2 font-display text-xs font-bold disabled:cursor-default ${
-                      (room.config.drawMode ?? 'deck') === 'deck'
+                    onClick={() => updateDrawMode('deck')}
+                    className={`press-tactile flex cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2 font-display text-xs font-bold ${
+                      drawMode === 'deck'
                         ? 'border-2 border-[#0F3554] bg-[#B8D959] text-[#0F3554] shadow-[0_2px_0_#0F3554]'
                         : 'text-[#0F3554]/70 hover:text-[#0F3554]'
                     }`}
@@ -1041,10 +1054,9 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                   </button>
                   <button
                     type="button"
-                    disabled={!isHost}
-                    onClick={() => onUpdateConfig({ drawMode: 'auto' })}
-                    className={`press-tactile flex cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2 font-display text-xs font-bold disabled:cursor-default ${
-                      room.config.drawMode === 'auto'
+                    onClick={() => updateDrawMode('auto')}
+                    className={`press-tactile flex cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2 font-display text-xs font-bold ${
+                      drawMode === 'auto'
                         ? 'border-2 border-[#0F3554] bg-white text-[#0F3554] shadow-[0_2px_0_#0F3554]'
                         : 'text-[#0F3554]/70 hover:text-[#0F3554]'
                     }`}

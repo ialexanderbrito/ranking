@@ -43,7 +43,6 @@ export interface RoomConfig {
   decks: DeckId[];
   customCards?: string[];
   scoringMode: ScoringMode;
-  drawMode?: CardDrawMode; // 'auto' = 5 cartas prontas, 'deck' = puxar 5 de um baralho virado
   maxRounds: number; // 0 = 1 rodada por jogador, ou 4 | 6 | 8 | 10 | custom
   timerSeconds: number; // 0 = sem timer, 60 | 90 | 120
 }
