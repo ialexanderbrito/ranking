@@ -93,12 +93,16 @@ export function useGameRoom() {
 
   const persistRoom = useCallback(
     async (next: RoomState) => {
-      if (isDemoMode || next.isPassAndPlay || !db) {
-        setRoom(next);
+      const safeNext: RoomState = {
+        ...next,
+        updatedAt: Math.max(Date.now(), next.createdAt, next.updatedAt),
+      };
+      if (isDemoMode || safeNext.isPassAndPlay || !db) {
+        setRoom(safeNext);
         return;
       }
-      const ref = doc(db, 'rooms', next.code);
-      await setDoc(ref, next);
+      const ref = doc(db, 'rooms', safeNext.code);
+      await setDoc(ref, safeNext);
     },
     [isDemoMode],
   );
@@ -204,7 +208,15 @@ export function useGameRoom() {
         }
       } catch (err) {
         console.error(err);
-        setError('Não foi possível criar a sala. Verifique sua conexão.');
+        const code =
+          err && typeof err === 'object' && 'code' in err
+            ? String((err as { code: unknown }).code)
+            : '';
+        setError(
+          code
+            ? `Não foi possível criar a sala (${code}). Verifique sua conexão.`
+            : 'Não foi possível criar a sala. Verifique sua conexão.',
+        );
       } finally {
         setLoading(false);
       }
@@ -352,14 +364,22 @@ export function useGameRoom() {
 
           await updateDoc(ref, {
             players: [...data.players, newPlayer],
-            updatedAt: Date.now(),
+            updatedAt: Math.max(Date.now(), data.createdAt, data.updatedAt),
           });
         }
 
         subscribeToRoom(code);
       } catch (err) {
         console.error(err);
-        setError('Erro ao entrar na sala. Tente novamente.');
+        const errCode =
+          err && typeof err === 'object' && 'code' in err
+            ? String((err as { code: unknown }).code)
+            : '';
+        setError(
+          errCode
+            ? `Erro ao entrar na sala (${errCode}). Tente novamente.`
+            : 'Erro ao entrar na sala. Tente novamente.',
+        );
       } finally {
         setLoading(false);
       }
@@ -388,7 +408,7 @@ export function useGameRoom() {
           await updateDoc(doc(db, 'rooms', room.code), {
             hostId: nextHostId,
             players: updatedRemaining,
-            updatedAt: Date.now(),
+            updatedAt: Math.max(Date.now(), room.createdAt, room.updatedAt),
           });
         }
       } catch (err) {
