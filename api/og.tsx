@@ -3,10 +3,6 @@ import { ImageResponse } from '@vercel/og';
 import type { SharePayload } from '../src/lib/sharePayload';
 import { decodeSharePayload } from '../src/lib/sharePayload';
 
-export const config = {
-  runtime: 'edge',
-};
-
 const PODIUM_COLORS = ['#F06EAA', '#B8D959', '#5EC4E8', '#F48C42', '#FACB3D'];
 
 const DEFAULT_PAYLOAD: SharePayload = {
@@ -50,7 +46,7 @@ async function loadGoogleFont(
   }
 }
 
-export default async function handler(req: Request): Promise<Response> {
+export async function GET(req: Request): Promise<Response> {
   const { searchParams } = new URL(req.url);
   const raw = searchParams.get('d');
   const data = decodeSharePayload(raw) ?? DEFAULT_PAYLOAD;

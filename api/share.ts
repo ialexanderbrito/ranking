@@ -1,9 +1,5 @@
 import { decodeSharePayload } from '../src/lib/sharePayload';
 
-export const config = {
-  runtime: 'edge',
-};
-
 const SITE_ORIGIN = 'https://jogo-ranking.vercel.app';
 
 function escapeHtml(input: string): string {
@@ -15,7 +11,7 @@ function escapeHtml(input: string): string {
     .replace(/'/g, '&#39;');
 }
 
-export default function handler(req: Request): Response {
+export function GET(req: Request): Response {
   const url = new URL(req.url);
   const raw = url.searchParams.get('d') ?? '';
   const data = decodeSharePayload(raw);
