@@ -213,7 +213,7 @@ export const GameTable: React.FC<GameTableProps> = ({
     round &&
     !showPassCurtain &&
     isRanker &&
-    room.config.drawMode === 'deck' &&
+    (room.config.drawMode ?? 'deck') === 'deck' &&
     deckPickedRoundKey !== roundKey,
   );
 

@@ -24,10 +24,56 @@ export function generateRoomCode(length = 5): string {
   return code;
 }
 
+const RECENT_CARDS_STORAGE_KEY = 'ranking_recent_cards_v1';
+const MAX_RECENT_CARDS = 90;
+
+function randomIndex(maxExclusive: number): number {
+  if (maxExclusive <= 1) return 0;
+  if (
+    typeof crypto !== 'undefined' &&
+    typeof crypto.getRandomValues === 'function'
+  ) {
+    const arr = new Uint32Array(1);
+    const limit = Math.floor(0x100000000 / maxExclusive) * maxExclusive;
+    let value: number;
+    do {
+      crypto.getRandomValues(arr);
+      value = arr[0];
+    } while (value >= limit);
+    return value % maxExclusive;
+  }
+  return Math.floor(Math.random() * maxExclusive);
+}
+
+function loadRecentCardIds(): string[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(RECENT_CARDS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? parsed.filter((id): id is string => typeof id === 'string')
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function recordRecentCardIds(cardIds: string[]): void {
+  if (typeof window === 'undefined' || cardIds.length === 0) return;
+  try {
+    const prev = loadRecentCardIds().filter((id) => !cardIds.includes(id));
+    const next = [...prev, ...cardIds].slice(-MAX_RECENT_CARDS);
+    window.localStorage.setItem(RECENT_CARDS_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function shuffleArray<T>(items: T[]): T[] {
   const copy = [...items];
   for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = randomIndex(i + 1);
     [copy[i], copy[j]] = [copy[j], copy[i]];
   }
   return copy;
@@ -65,15 +111,35 @@ export function drawFiveCards(
 ): { cards: ThemeCard[]; resetUsed: boolean } {
   const pool = buildCardPool(selectedDecks, customCards);
   const usedSet = new Set(usedCardIds);
-  const available = pool.filter((c) => !usedSet.has(c.id));
+  const recentSet = new Set(loadRecentCardIds());
 
-  if (available.length >= 5) {
-    const picked = shuffleArray(available).slice(0, 5);
+  // 1. Prefer cards unseen both in this room AND in recent sessions on this device
+  const freshAndUnseen = pool.filter(
+    (c) => !usedSet.has(c.id) && !recentSet.has(c.id),
+  );
+  if (freshAndUnseen.length >= 5) {
+    const picked = shuffleArray(freshAndUnseen).slice(0, 5);
+    recordRecentCardIds(picked.map((c) => c.id));
     return { cards: picked, resetUsed: false };
   }
 
-  // Se acabaram as cartas inéditas, embaralha o baralho inteiro novamente
-  const picked = shuffleArray(pool).slice(0, 5);
+  // 2. Fallback to cards unused in this room (prioritizing unseen ones first)
+  const availableInRoom = pool.filter((c) => !usedSet.has(c.id));
+  if (availableInRoom.length >= 5) {
+    const unseenPart = shuffleArray(freshAndUnseen);
+    const seenPart = shuffleArray(
+      availableInRoom.filter((c) => recentSet.has(c.id)),
+    );
+    const picked = shuffleArray([...unseenPart, ...seenPart].slice(0, 5));
+    recordRecentCardIds(picked.map((c) => c.id));
+    return { cards: picked, resetUsed: false };
+  }
+
+  // 3. Entire room pool exhausted: reshuffle all cards, preferring least-recent
+  const notRecent = shuffleArray(pool.filter((c) => !recentSet.has(c.id)));
+  const recent = shuffleArray(pool.filter((c) => recentSet.has(c.id)));
+  const picked = shuffleArray([...notRecent, ...recent].slice(0, 5));
+  recordRecentCardIds(picked.map((c) => c.id));
   return { cards: picked, resetUsed: true };
 }
 
@@ -85,13 +151,32 @@ export function drawReplacementCard(
 ): ThemeCard | null {
   const pool = buildCardPool(selectedDecks, customCards);
   const blocked = new Set([...usedCardIds, ...currentCardIds]);
+  const recentSet = new Set(loadRecentCardIds());
+
+  const freshUnseen = pool.filter(
+    (c) => !blocked.has(c.id) && !recentSet.has(c.id),
+  );
+  if (freshUnseen.length > 0) {
+    const chosen = shuffleArray(freshUnseen)[0];
+    recordRecentCardIds([chosen.id]);
+    return chosen;
+  }
+
   const fresh = pool.filter((c) => !blocked.has(c.id));
   if (fresh.length > 0) {
-    return shuffleArray(fresh)[0];
+    const chosen = shuffleArray(fresh)[0];
+    recordRecentCardIds([chosen.id]);
+    return chosen;
   }
+
   const currentSet = new Set(currentCardIds);
   const fallback = pool.filter((c) => !currentSet.has(c.id));
-  return fallback.length > 0 ? shuffleArray(fallback)[0] : null;
+  if (fallback.length > 0) {
+    const chosen = shuffleArray(fallback)[0];
+    recordRecentCardIds([chosen.id]);
+    return chosen;
+  }
+  return null;
 }
 
 export function countExactMatches(

@@ -1016,7 +1016,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                     Sorteio das Cartas
                   </span>
                   <span className="text-[11px] font-extrabold text-[#1D4E78]/75">
-                    {(room.config.drawMode ?? 'auto') === 'deck'
+                    {(room.config.drawMode ?? 'deck') === 'deck'
                       ? 'Puxar 5 do baralho'
                       : 'Direto na mão'}
                   </span>
@@ -1025,21 +1025,9 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                   <button
                     type="button"
                     disabled={!isHost}
-                    onClick={() => onUpdateConfig({ drawMode: 'auto' })}
-                    className={`press-tactile flex cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2 font-display text-xs font-bold disabled:cursor-default ${
-                      (room.config.drawMode ?? 'auto') === 'auto'
-                        ? 'border-2 border-[#0F3554] bg-white text-[#0F3554] shadow-[0_2px_0_#0F3554]'
-                        : 'text-[#0F3554]/70 hover:text-[#0F3554]'
-                    }`}
-                  >
-                    Automático
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!isHost}
                     onClick={() => onUpdateConfig({ drawMode: 'deck' })}
                     className={`press-tactile flex cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2 font-display text-xs font-bold disabled:cursor-default ${
-                      room.config.drawMode === 'deck'
+                      (room.config.drawMode ?? 'deck') === 'deck'
                         ? 'border-2 border-[#0F3554] bg-[#B8D959] text-[#0F3554] shadow-[0_2px_0_#0F3554]'
                         : 'text-[#0F3554]/70 hover:text-[#0F3554]'
                     }`}
@@ -1050,6 +1038,18 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                       strokeWidth={2.4}
                     />
                     Puxar do Baralho
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!isHost}
+                    onClick={() => onUpdateConfig({ drawMode: 'auto' })}
+                    className={`press-tactile flex cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2 font-display text-xs font-bold disabled:cursor-default ${
+                      room.config.drawMode === 'auto'
+                        ? 'border-2 border-[#0F3554] bg-white text-[#0F3554] shadow-[0_2px_0_#0F3554]'
+                        : 'text-[#0F3554]/70 hover:text-[#0F3554]'
+                    }`}
+                  >
+                    Automático
                   </button>
                 </div>
               </div>

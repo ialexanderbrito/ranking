@@ -30,10 +30,10 @@ import type {
 } from '@/types/game';
 
 const DEFAULT_CONFIG: RoomConfig = {
-  decks: ['classico', 'quebra_gelo'],
+  decks: ['classico', 'quebra_gelo', 'polemico', 'comidas_roles'],
   customCards: [],
   scoringMode: 'coop',
-  drawMode: 'auto',
+  drawMode: 'deck',
   maxRounds: 0, // 0 = 1 rodada por jogador
   timerSeconds: 0,
 };
@@ -928,14 +928,13 @@ export function useGameRoom() {
     await persistRoom(nextRoom);
   }, [room, finalizeRoundScoringIfComplete, persistRoom]);
 
-  // Reinicia partida mantendo jogadores na sala
+  // Reinicia partida mantendo jogadores e histórico de cartas usadas (evita repetição)
   const restartGame = useCallback(async () => {
     if (!room) return;
     await persistRoom({
       ...room,
       phase: 'lobby',
       players: room.players.map((p) => ({ ...p, score: 0 })),
-      usedCardIds: [],
       teamScore: 0,
       teamMaxScore: 0,
       currentRound: null,
