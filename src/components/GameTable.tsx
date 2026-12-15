@@ -1324,218 +1324,410 @@ export const GameTable: React.FC<GameTableProps> = ({
       {/* ==================== PHASE: FINISHED ==================== */}
       {room.phase === 'finished' && (
         <motion.main
-          initial={{ opacity: 0, scale: 0.96 }}
-          animate={{ opacity: 1, scale: 1 }}
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.3, ease: [0.23, 1, 0.32, 1] }}
-          className="mx-auto w-full max-w-2xl"
+          className="mx-auto flex w-full max-w-4xl flex-col gap-5 pb-4"
         >
-          <div className="ranking-panel rounded-3xl p-6 text-center sm:p-8">
-            <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#0F3554] bg-[#FACB3D] px-4 py-1 font-display text-xs font-bold text-[#0F3554]">
-              <HugeiconsIcon icon={CrownIcon} size={15} strokeWidth={2.4} />
-              FIM DE JOGO
-            </span>
+          {/* HERO FINALE PODIUM STAGE */}
+          <section className="ranking-panel overflow-hidden rounded-[2rem]">
+            {/* 5-color Podium Top Stripe */}
+            <div className="flex h-2 w-full">
+              {PODIUM_META.map((slot) => (
+                <span
+                  key={slot.rank}
+                  style={{ backgroundColor: slot.bg }}
+                  className="flex-1"
+                />
+              ))}
+            </div>
 
-            {isCoop ? (
-              (() => {
-                const pct =
-                  room.teamMaxScore > 0
-                    ? Math.round((room.teamScore / room.teamMaxScore) * 100)
-                    : 0;
-                const badge = getAffinityBadge(pct);
-                const AffinityIcon = AFFINITY_ICON_MAP[badge.iconKey];
-                return (
-                  <div className="mt-5">
-                    <div
-                      style={{
-                        backgroundColor: badge.softBg,
-                        color: badge.accent,
-                      }}
-                      className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border-2 border-[#0F3554] shadow-[0_3px_0_#0F3554]"
-                    >
-                      <HugeiconsIcon
-                        icon={AffinityIcon}
-                        size={32}
-                        strokeWidth={2.3}
-                      />
-                    </div>
-                    <h2 className="mt-3 font-display text-3xl font-bold text-[#0F3554]">
-                      {badge.title}
-                    </h2>
-                    <p className="mt-1 text-sm font-semibold text-[#1D4E78]">
-                      {badge.subtitle}
-                    </p>
+            {/* Stage Top Meta Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#0F3554]/8 bg-[#FFF8EA]/80 px-5 py-3 sm:px-7">
+              <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#0F3554] bg-[#FACB3D] px-3.5 py-1 font-display text-xs font-bold text-[#0F3554] shadow-[0_2px_0_#0F3554]">
+                <HugeiconsIcon icon={CrownIcon} size={14} strokeWidth={2.5} />
+                FIM DE JOGO
+              </span>
 
-                    <div className="mx-auto mt-5 inline-flex flex-col items-center rounded-3xl border-2 border-[#0F3554] bg-[#FDE3F0] px-8 py-4 shadow-[0_4px_0_#0F3554]">
-                      <span className="font-display text-5xl font-bold text-[#C94483] tabular-nums">
-                        {pct}%
-                      </span>
-                      <span className="mt-1 text-xs font-extrabold text-[#0F3554] tabular-nums">
-                        {room.teamScore} acertos de {room.teamMaxScore} posições
-                      </span>
-                    </div>
-                  </div>
-                );
-              })()
-            ) : (
-              <div className="mt-5">
-                <h2 className="font-display text-3xl font-bold text-[#0F3554]">
-                  Pódio Final!
-                </h2>
-                <p className="mt-1 text-sm font-semibold text-[#1D4E78]">
-                  Quem melhor leu a mente da galera?
-                </p>
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-extrabold text-[#1D4E78]">
+                <span className="rounded-full border border-[#0F3554]/20 bg-white px-2.5 py-0.5 tabular-nums">
+                  {room.players.length} jogadores
+                </span>
+                <span className="rounded-full border border-[#0F3554]/20 bg-white px-2.5 py-0.5 tabular-nums">
+                  {room.history.length}{' '}
+                  {room.history.length === 1 ? 'rodada' : 'rodadas'}
+                </span>
+                <span className="rounded-full border border-[#0F3554]/20 bg-[#FDE3F0] px-2.5 py-0.5 text-[#9E245E]">
+                  {isCoop ? 'Cooperativo' : 'Competitivo'}
+                </span>
+              </div>
+            </div>
 
-                <div className="mt-6 space-y-2.5 text-left">
-                  {sortedPlayersByScore.map((p, idx) => {
-                    const slot = PODIUM_META[Math.min(idx, 4)];
-                    return (
+            {/* Main Celebration Content */}
+            <div className="px-5 pt-6 pb-0 text-center sm:px-8 sm:pt-8">
+              {isCoop ? (
+                (() => {
+                  const pct =
+                    room.teamMaxScore > 0
+                      ? Math.round((room.teamScore / room.teamMaxScore) * 100)
+                      : 0;
+                  const badge = getAffinityBadge(pct);
+                  const AffinityIcon = AFFINITY_ICON_MAP[badge.iconKey];
+                  return (
+                    <div>
                       <div
-                        key={p.id}
-                        className="flex items-center justify-between rounded-2xl border-2 border-[#0F3554] bg-white px-4 py-3 shadow-[0_3px_0_#0F3554]"
+                        style={{
+                          backgroundColor: badge.softBg,
+                          color: badge.accent,
+                        }}
+                        className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border-2 border-[#0F3554] shadow-[0_4px_0_#0F3554]"
                       >
-                        <div className="flex items-center gap-3">
-                          <span
-                            style={{
-                              backgroundColor: slot.bg,
-                              color: slot.textOnBg,
-                            }}
-                            className="flex h-10 w-10 items-center justify-center rounded-xl border-2 border-[#0F3554] font-display text-base font-bold tabular-nums"
-                          >
-                            {idx + 1}º
-                          </span>
-                          <span className="font-display text-lg font-bold text-[#0F3554]">
-                            {p.name}
-                          </span>
-                        </div>
-                        <span className="rounded-full border-2 border-[#0F3554] bg-[#FACB3D] px-3.5 py-1 font-display text-sm font-bold text-[#0F3554] tabular-nums">
-                          {p.score} pts
+                        <HugeiconsIcon
+                          icon={AffinityIcon}
+                          size={32}
+                          strokeWidth={2.3}
+                        />
+                      </div>
+
+                      <div className="callout-secret mx-auto mt-4 inline-block -rotate-1 rounded-2xl px-5 py-2 font-display text-xl font-bold tracking-wide text-white uppercase sm:text-2xl">
+                        {badge.title}
+                      </div>
+
+                      <p className="mt-2 text-sm font-semibold text-[#1D4E78]">
+                        {badge.subtitle}
+                      </p>
+
+                      <div className="mx-auto mt-5 inline-flex flex-col items-center rounded-3xl border-2 border-[#0F3554] bg-[#FFF8EA] px-8 py-4 shadow-[0_4px_0_#0F3554]">
+                        <span className="font-display text-5xl font-bold text-[#C94483] tabular-nums sm:text-6xl">
+                          {pct}%
+                        </span>
+                        <span className="mt-1 text-xs font-extrabold text-[#0F3554] tabular-nums">
+                          {room.teamScore} de {room.teamMaxScore} posições
+                          exatas
                         </span>
                       </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
 
-            {/* Match Awards & Highlights */}
-            {matchAwards.length > 0 && (
-              <div className="mt-6 text-left">
-                <h3 className="mb-2.5 text-center font-display text-sm font-bold tracking-wider text-[#1D4E78] uppercase">
-                  Destaques da Partida
-                </h3>
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                  {matchAwards.map((award) => (
-                    <div
-                      key={award.id}
-                      style={{ backgroundColor: award.softBg }}
-                      className="rounded-2xl border-2 border-[#0F3554] p-3 text-center shadow-[0_3px_0_#0F3554]"
-                    >
-                      <span
-                        style={{ color: award.accent }}
-                        className="block text-[10px] font-extrabold tracking-wider uppercase"
-                      >
-                        {award.label}
-                      </span>
-                      <p className="mt-1 truncate font-display text-sm font-bold text-[#0F3554]">
-                        {award.winner}
-                      </p>
-                      <p className="mt-0.5 text-[11px] font-bold text-[#1D4E78]/85">
-                        {award.detail}
-                      </p>
+                      {/* Team Avatar Strip */}
+                      <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+                        {room.players.map((p) => (
+                          <div
+                            key={p.id}
+                            className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#0F3554]/15 bg-white py-1 pr-3 pl-1"
+                          >
+                            <span
+                              style={{ backgroundColor: p.avatarColor }}
+                              className="flex h-6 w-6 items-center justify-center rounded-full border border-[#0F3554] font-display text-xs font-bold text-white"
+                            >
+                              {p.avatarEmoji ||
+                                p.name.slice(0, 1).toUpperCase()}
+                            </span>
+                            <span className="text-xs font-extrabold text-[#0F3554]">
+                              {p.name}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* 5-stepped Podium Base */}
+                      <div className="mx-auto mt-6 flex max-w-md items-end justify-center gap-1.5 sm:gap-2">
+                        {[
+                          {
+                            rank: '4º',
+                            bg: '#F48C42',
+                            text: '#FFFFFF',
+                            h: 'h-9',
+                          },
+                          {
+                            rank: '2º',
+                            bg: '#B8D959',
+                            text: '#0F3554',
+                            h: 'h-14',
+                          },
+                          {
+                            rank: '1º',
+                            bg: '#F06EAA',
+                            text: '#FFFFFF',
+                            h: 'h-20',
+                          },
+                          {
+                            rank: '3º',
+                            bg: '#5EC4E8',
+                            text: '#0F3554',
+                            h: 'h-12',
+                          },
+                          {
+                            rank: '5º',
+                            bg: '#FACB3D',
+                            text: '#0F3554',
+                            h: 'h-7',
+                          },
+                        ].map((pillar) => (
+                          <div
+                            key={pillar.rank}
+                            style={{
+                              backgroundColor: pillar.bg,
+                              color: pillar.text,
+                            }}
+                            className={`podium-trapezoid flex flex-1 items-start justify-center pt-1.5 font-display text-sm font-bold ${pillar.h}`}
+                          >
+                            {pillar.rank}
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                  ))}
-                </div>
-              </div>
-            )}
+                  );
+                })()
+              ) : (
+                <div>
+                  <h2 className="font-display text-3xl font-bold text-[#0F3554] sm:text-4xl">
+                    Pódio Final!
+                  </h2>
+                  <p className="mt-1 text-sm font-semibold text-[#1D4E78]">
+                    Quem melhor leu a mente da galera?
+                  </p>
 
-            {/* Round History Recap */}
-            {room.history.length > 0 && (
-              <div className="mt-6 text-left">
-                <h3 className="mb-2.5 text-center font-display text-sm font-bold tracking-wider text-[#1D4E78] uppercase">
+                  {/* Visual Stepped Competitive Podium (2º, 1º, 3º) */}
+                  <div className="mx-auto mt-7 flex max-w-lg items-end justify-center gap-2.5 sm:gap-4">
+                    {[
+                      {
+                        player: sortedPlayersByScore[1],
+                        rank: '2º',
+                        bg: '#B8D959',
+                        text: '#0F3554',
+                        height: 'h-24 sm:h-28',
+                      },
+                      {
+                        player: sortedPlayersByScore[0],
+                        rank: '1º',
+                        bg: '#F06EAA',
+                        text: '#FFFFFF',
+                        height: 'h-32 sm:h-36',
+                      },
+                      {
+                        player: sortedPlayersByScore[2],
+                        rank: '3º',
+                        bg: '#5EC4E8',
+                        text: '#0F3554',
+                        height: 'h-20 sm:h-24',
+                      },
+                    ]
+                      .filter((item) => Boolean(item.player))
+                      .map((item, idx) => {
+                        const p = item.player!;
+                        const isChamp = item.rank === '1º';
+                        return (
+                          <motion.div
+                            key={p.id}
+                            initial={{ opacity: 0, y: 18 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{
+                              delay: 0.08 + idx * 0.07,
+                              type: 'spring',
+                              stiffness: 360,
+                              damping: 26,
+                            }}
+                            className="flex flex-1 flex-col items-center"
+                          >
+                            <div className="relative mb-2">
+                              {isChamp && (
+                                <span className="absolute -top-3.5 left-1/2 flex h-6 w-6 -translate-x-1/2 items-center justify-center rounded-full border-2 border-[#0F3554] bg-[#FACB3D] text-[#0F3554] shadow-[0_2px_0_#0F3554]">
+                                  <HugeiconsIcon
+                                    icon={CrownIcon}
+                                    size={12}
+                                    strokeWidth={2.5}
+                                  />
+                                </span>
+                              )}
+                              <div
+                                style={{ backgroundColor: p.avatarColor }}
+                                className={`flex items-center justify-center rounded-2xl border-[2.5px] border-[#0F3554] font-display font-bold text-white shadow-[0_4px_0_#0F3554] ${
+                                  isChamp
+                                    ? 'h-16 w-16 text-2xl sm:h-18 sm:w-18'
+                                    : 'h-13 w-13 text-xl sm:h-14 sm:w-14'
+                                }`}
+                              >
+                                {p.avatarEmoji ||
+                                  p.name.slice(0, 1).toUpperCase()}
+                              </div>
+                            </div>
+                            <span className="mb-2 max-w-[110px] truncate text-xs font-extrabold text-[#0F3554] sm:text-sm">
+                              {p.name}
+                            </span>
+                            <div
+                              style={{
+                                backgroundColor: item.bg,
+                                color: item.text,
+                              }}
+                              className={`podium-trapezoid flex w-full flex-col items-center justify-start pt-3 font-display ${item.height}`}
+                            >
+                              <span className="text-xl leading-none font-bold sm:text-2xl">
+                                {item.rank}
+                              </span>
+                              <span className="mt-1 rounded-full bg-white/85 px-2.5 py-0.5 text-[11px] font-extrabold text-[#0F3554] tabular-nums">
+                                {p.score} pts
+                              </span>
+                            </div>
+                          </motion.div>
+                        );
+                      })}
+                  </div>
+
+                  {/* Remaining Players (4º+) */}
+                  {sortedPlayersByScore.length > 3 && (
+                    <div className="mx-auto mt-4 mb-5 flex max-w-lg flex-wrap justify-center gap-2">
+                      {sortedPlayersByScore.slice(3).map((p, idx) => (
+                        <div
+                          key={p.id}
+                          className="inline-flex items-center gap-2 rounded-full border-2 border-[#0F3554]/15 bg-[#FFF8F9] px-3 py-1.5 text-xs font-extrabold text-[#0F3554]"
+                        >
+                          <span className="font-display text-[#C94483] tabular-nums">
+                            {idx + 4}º
+                          </span>
+                          <span>{p.name}</span>
+                          <span className="rounded-full bg-[#FACB3D] px-2 py-0.5 font-display text-[11px] tabular-nums">
+                            {p.score} pts
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="h-2 w-full bg-[#0F3554]" />
+          </section>
+
+          {/* DESTAQUES DA PARTIDA */}
+          {matchAwards.length > 0 && (
+            <section className="ranking-panel rounded-3xl p-4 sm:p-5">
+              <h3 className="mb-3 font-display text-sm font-bold tracking-wide text-[#0F3554] uppercase">
+                Destaques da Partida
+              </h3>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                {matchAwards.map((award) => (
+                  <div
+                    key={award.id}
+                    style={{ backgroundColor: award.softBg }}
+                    className="flex flex-col justify-between rounded-2xl border-2 border-[#0F3554] p-3.5 text-left shadow-[0_3px_0_#0F3554]"
+                  >
+                    <span
+                      style={{ color: award.accent }}
+                      className="text-[10px] font-extrabold tracking-wider uppercase"
+                    >
+                      {award.label}
+                    </span>
+                    <p className="mt-1 font-display text-base leading-snug font-bold text-[#0F3554]">
+                      {award.winner}
+                    </p>
+                    <p className="mt-1 text-xs font-bold text-[#1D4E78]/85">
+                      {award.detail}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* RESUMO DAS RODADAS */}
+          {room.history.length > 0 && (
+            <section className="ranking-panel rounded-3xl p-4 sm:p-5">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <h3 className="font-display text-sm font-bold tracking-wide text-[#0F3554] uppercase">
                   Resumo das Rodadas
                 </h3>
-                <div className="max-h-56 space-y-2 overflow-y-auto pr-1">
-                  {room.history.map((entry) => {
-                    const topCard = entry.cards.find(
-                      (c) => c.id === entry.secretOrder[0],
-                    );
-                    const bottomCard = entry.cards.find(
-                      (c) => c.id === entry.secretOrder[4],
-                    );
-                    return (
-                      <div
-                        key={entry.roundNumber}
-                        className="rounded-2xl border border-[#0F3554]/15 bg-[#FFF8F9] p-3 text-xs"
-                      >
-                        <div className="flex items-center justify-between font-extrabold text-[#0F3554]">
-                          <span>
-                            Rodada {entry.roundNumber} • {entry.rankerName}
+                <span className="text-xs font-extrabold text-[#1D4E78]/75 tabular-nums">
+                  {room.history.length}{' '}
+                  {room.history.length === 1 ? 'rodada' : 'rodadas'}
+                </span>
+              </div>
+
+              <div className="grid max-h-72 grid-cols-1 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-2">
+                {room.history.map((entry) => {
+                  const topCard = entry.cards.find(
+                    (c) => c.id === entry.secretOrder[0],
+                  );
+                  const bottomCard = entry.cards.find(
+                    (c) => c.id === entry.secretOrder[4],
+                  );
+                  return (
+                    <div
+                      key={entry.roundNumber}
+                      className="rounded-2xl border-2 border-[#0F3554]/12 bg-[#FFF8F9] p-3 text-xs"
+                    >
+                      <div className="flex items-center justify-between font-extrabold text-[#0F3554]">
+                        <span>
+                          Rodada {entry.roundNumber} • {entry.rankerName}
+                        </span>
+                        <span className="rounded-full border border-[#0F3554]/20 bg-[#B8D959] px-2 py-0.5 font-display text-[11px] tabular-nums">
+                          {entry.hits}/{entry.maxHits}
+                        </span>
+                      </div>
+                      <div className="mt-2.5 space-y-1.5 font-semibold text-[#1D4E78]">
+                        <div className="flex items-start gap-2">
+                          <span className="shrink-0 rounded-md border border-[#0F3554] bg-[#F06EAA] px-1.5 py-0.5 font-display text-[10px] font-bold text-white">
+                            1º
                           </span>
-                          <span className="rounded-full bg-[#B8D959] px-2 py-0.5 text-[11px] tabular-nums">
-                            {entry.hits}/{entry.maxHits} acertos
-                          </span>
+                          <strong className="leading-snug text-[#0F3554]">
+                            {topCard?.text}
+                          </strong>
                         </div>
-                        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-semibold text-[#1D4E78]">
-                          <span className="inline-flex items-center gap-1.5">
-                            <span className="rounded-md border border-[#0F3554] bg-[#F06EAA] px-1.5 py-0.5 font-display text-[10px] font-bold text-white">
-                              1º
-                            </span>
-                            <strong className="text-[#0F3554]">
-                              {topCard?.text}
-                            </strong>
+                        <div className="flex items-start gap-2">
+                          <span className="shrink-0 rounded-md border border-[#0F3554] bg-[#FACB3D] px-1.5 py-0.5 font-display text-[10px] font-bold text-[#0F3554]">
+                            5º
                           </span>
-                          <span className="inline-flex items-center gap-1.5">
-                            <span className="rounded-md border border-[#0F3554] bg-[#FACB3D] px-1.5 py-0.5 font-display text-[10px] font-bold text-[#0F3554]">
-                              5º
-                            </span>
-                            <strong className="text-[#0F3554]">
-                              {bottomCard?.text}
-                            </strong>
-                          </span>
+                          <strong className="leading-snug text-[#0F3554]">
+                            {bottomCard?.text}
+                          </strong>
                         </div>
                       </div>
-                    );
-                  })}
-                </div>
+                    </div>
+                  );
+                })}
               </div>
-            )}
+            </section>
+          )}
 
-            <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row sm:flex-wrap">
+          {/* FLOATING SPATIAL ACTION DOCK */}
+          <footer className="sticky bottom-3 z-30 w-full pt-1">
+            <div className="flex flex-wrap items-center gap-2 rounded-[1.75rem] border-[2.5px] border-[#0F3554] bg-white/95 px-2.5 pt-2.5 pb-3.5 shadow-[0_16px_36px_-10px_rgba(15,53,84,0.28),0_4px_0_#0F3554] backdrop-blur-md sm:flex-nowrap sm:gap-3 sm:px-3">
               <button
                 type="button"
                 onClick={handleOpenShareModal}
-                className="btn-party-lime inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl px-6 py-3.5 font-display text-base font-bold"
+                className="btn-party-lime inline-flex h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-2xl px-4 font-display text-sm font-bold sm:flex-none sm:px-5 sm:text-base"
               >
                 <HugeiconsIcon
                   icon={SparklesIcon}
-                  size={19}
+                  size={18}
                   strokeWidth={2.4}
                 />
                 Compartilhar Pódio
               </button>
+
               {isHost && (
                 <button
                   type="button"
                   onClick={onRestart}
-                  className="btn-party-primary inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl px-6 py-3.5 font-display text-base font-bold"
+                  className="btn-party-primary flex h-12 min-w-[170px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-2xl px-5 font-display text-sm font-bold sm:text-base"
                 >
                   <HugeiconsIcon
                     icon={RefreshIcon}
-                    size={20}
+                    size={19}
                     strokeWidth={2.4}
                   />
                   Jogar Novamente
                 </button>
               )}
+
               <button
                 type="button"
                 onClick={onLeave}
-                className="btn-party-sky inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl px-6 py-3.5 font-display text-base font-bold"
+                className="btn-party-sky inline-flex h-12 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-2xl px-4 font-display text-sm font-bold sm:px-5 sm:text-base"
               >
-                Voltar ao Início
+                Início
               </button>
             </div>
-          </div>
+          </footer>
         </motion.main>
       )}
 
