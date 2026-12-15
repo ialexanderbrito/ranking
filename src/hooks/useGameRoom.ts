@@ -14,6 +14,7 @@ import {
   AVATAR_COLORS,
   countExactMatches,
   drawFiveCards,
+  drawReplacementCard,
   generateBotGuessOrder,
   generateRoomCode,
   shuffleArray,
@@ -21,6 +22,7 @@ import {
 import type {
   Player,
   PlayerGuess,
+  PlayerProfile,
   RoomConfig,
   RoomState,
   RoundHistoryEntry,
@@ -29,6 +31,7 @@ import type {
 
 const DEFAULT_CONFIG: RoomConfig = {
   decks: ['classico', 'quebra_gelo'],
+  customCards: [],
   scoringMode: 'coop',
   maxRounds: 0, // 0 = 1 rodada por jogador
   timerSeconds: 0,
@@ -52,6 +55,24 @@ function getTotalRounds(room: RoomState): number {
   return Math.max(room.players.length, 2);
 }
 
+function normalizeProfile(
+  input: PlayerProfile | string,
+  fallbackName: string,
+  fallbackColor: string,
+): { name: string; avatarColor: string; avatarEmoji?: string } {
+  if (typeof input === 'string') {
+    return {
+      name: input.trim() || fallbackName,
+      avatarColor: fallbackColor,
+    };
+  }
+  return {
+    name: input.name.trim() || fallbackName,
+    avatarColor: input.avatarColor || fallbackColor,
+    ...(input.avatarEmoji ? { avatarEmoji: input.avatarEmoji } : {}),
+  };
+}
+
 export function useGameRoom() {
   const [room, setRoom] = useState<RoomState | null>(null);
   const [playerId, setPlayerId] = useState<string>('');
@@ -68,9 +89,11 @@ export function useGameRoom() {
     };
   }, []);
 
+  const isLocalRoom = Boolean(isDemoMode || room?.isPassAndPlay);
+
   const persistRoom = useCallback(
     async (next: RoomState) => {
-      if (isDemoMode || !db) {
+      if (isDemoMode || next.isPassAndPlay || !db) {
         setRoom(next);
         return;
       }
@@ -105,7 +128,11 @@ export function useGameRoom() {
 
   // Criar sala (Online ou Demo Local)
   const createRoom = useCallback(
-    async (playerName: string, forceDemo = false, password = '') => {
+    async (
+      profileInput: PlayerProfile | string,
+      forceDemo = false,
+      password = '',
+    ) => {
       setError(null);
       setPasswordRequired(false);
       setLoading(true);
@@ -120,12 +147,19 @@ export function useGameRoom() {
 
         const code = generateRoomCode();
         const now = Date.now();
+        const profile = normalizeProfile(
+          profileInput,
+          'Jogador 1',
+          AVATAR_COLORS[0],
+        );
+
         const hostPlayer: Player = {
           id: uid,
-          name: playerName.trim() || 'Jogador 1',
+          name: profile.name,
           score: 0,
           isHost: true,
-          avatarColor: AVATAR_COLORS[0],
+          avatarColor: profile.avatarColor,
+          ...(profile.avatarEmoji ? { avatarEmoji: profile.avatarEmoji } : {}),
           joinedAt: now,
         };
 
@@ -178,14 +212,79 @@ export function useGameRoom() {
     [subscribeToRoom],
   );
 
+  // Criar sala Presencial ("Passa o Celular" — 1 dispositivo só)
+  const createPassAndPlayRoom = useCallback(
+    async (profileInput: PlayerProfile | string) => {
+      setError(null);
+      setPasswordRequired(false);
+      setIsDemoMode(true);
+
+      const uid = `local-${Math.random().toString(36).slice(2, 9)}`;
+      setPlayerId(uid);
+
+      const now = Date.now();
+      const profile = normalizeProfile(
+        profileInput,
+        'Jogador 1',
+        AVATAR_COLORS[0],
+      );
+
+      const initialPlayers: Player[] = [
+        {
+          id: uid,
+          name: profile.name,
+          score: 0,
+          isHost: true,
+          avatarColor: profile.avatarColor,
+          ...(profile.avatarEmoji ? { avatarEmoji: profile.avatarEmoji } : {}),
+          joinedAt: now,
+        },
+        {
+          id: `local-p2-${now}`,
+          name: 'Jogador 2',
+          score: 0,
+          isHost: false,
+          avatarColor: AVATAR_COLORS[1],
+          joinedAt: now + 1,
+        },
+      ];
+
+      const newRoom: RoomState = {
+        code: 'LOCAL',
+        isPassAndPlay: true,
+        phase: 'lobby',
+        hostId: uid,
+        config: {
+          ...DEFAULT_CONFIG,
+          scoringMode: 'coop',
+        },
+        players: initialPlayers,
+        usedCardIds: [],
+        teamScore: 0,
+        teamMaxScore: 0,
+        currentRound: null,
+        history: [],
+        createdAt: now,
+        updatedAt: now,
+      };
+
+      setRoom(newRoom);
+    },
+    [],
+  );
+
   // Entrar em uma sala existente via código
   const joinRoom = useCallback(
-    async (roomCode: string, playerName: string, password = '') => {
+    async (
+      roomCode: string,
+      profileInput: PlayerProfile | string,
+      password = '',
+    ) => {
       setError(null);
       setPasswordRequired(false);
       if (!isFirebaseConfigured || !db) {
         setError(
-          'Firebase não configurado. Use o Modo Demo Local para jogar agora.',
+          'Firebase não configurado. Use o Modo Demo ou Presencial para jogar agora.',
         );
         return;
       }
@@ -233,13 +332,21 @@ export function useGameRoom() {
             return;
           }
 
+          const profile = normalizeProfile(
+            profileInput,
+            `Jogador ${data.players.length + 1}`,
+            AVATAR_COLORS[data.players.length % AVATAR_COLORS.length],
+          );
+
           const newPlayer: Player = {
             id: uid,
-            name: playerName.trim() || `Jogador ${data.players.length + 1}`,
+            name: profile.name,
             score: 0,
             isHost: false,
-            avatarColor:
-              AVATAR_COLORS[data.players.length % AVATAR_COLORS.length],
+            avatarColor: profile.avatarColor,
+            ...(profile.avatarEmoji
+              ? { avatarEmoji: profile.avatarEmoji }
+              : {}),
             joinedAt: Date.now(),
           };
 
@@ -264,14 +371,23 @@ export function useGameRoom() {
     unsubRef.current?.();
     unsubRef.current = null;
 
-    if (room && !isDemoMode && db && playerId) {
+    if (room && !isLocalRoom && db && playerId) {
       try {
         const remaining = room.players.filter((p) => p.id !== playerId);
         if (remaining.length === 0 && room.hostId === playerId) {
           await deleteDoc(doc(db, 'rooms', room.code));
         } else if (remaining.length !== room.players.length) {
+          const nextHostId =
+            room.hostId === playerId
+              ? (remaining.find((p) => !p.isBot)?.id ?? remaining[0].id)
+              : room.hostId;
+          const updatedRemaining = remaining.map((p) => ({
+            ...p,
+            isHost: p.id === nextHostId,
+          }));
           await updateDoc(doc(db, 'rooms', room.code), {
-            players: remaining,
+            hostId: nextHostId,
+            players: updatedRemaining,
             updatedAt: Date.now(),
           });
         }
@@ -283,13 +399,13 @@ export function useGameRoom() {
     setRoom(null);
     setError(null);
     setPasswordRequired(false);
-  }, [room, isDemoMode, playerId]);
+  }, [room, isLocalRoom, playerId]);
 
   const deleteRoom = useCallback(async () => {
     unsubRef.current?.();
     unsubRef.current = null;
 
-    if (room && !isDemoMode && db && room.hostId === playerId) {
+    if (room && !isLocalRoom && db && room.hostId === playerId) {
       try {
         await deleteDoc(doc(db, 'rooms', room.code));
       } catch (err) {
@@ -300,10 +416,11 @@ export function useGameRoom() {
     setRoom(null);
     setError(null);
     setPasswordRequired(false);
-  }, [room, isDemoMode, playerId]);
+  }, [room, isLocalRoom, playerId]);
 
   const addBot = useCallback(async () => {
-    if (!room || !isDemoMode || room.players.length >= 10) return;
+    if (!room || !isDemoMode || room.isPassAndPlay || room.players.length >= 10)
+      return;
     const usedNames = new Set(room.players.map((p) => p.name));
     const nextName =
       BOT_NAMES.find((n) => !usedNames.has(n)) ??
@@ -324,23 +441,110 @@ export function useGameRoom() {
     });
   }, [room, isDemoMode, persistRoom]);
 
-  const removeBot = useCallback(
-    async (botId: string) => {
-      if (!room || !isDemoMode) return;
+  const addLocalPlayer = useCallback(
+    async (name: string) => {
+      if (!room || !room.isPassAndPlay || room.players.length >= 10) return;
+      const cleanName = name.trim().slice(0, 18);
+      if (!cleanName) return;
+      const newPlayer: Player = {
+        id: `local-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        name: cleanName,
+        score: 0,
+        isHost: false,
+        avatarColor: AVATAR_COLORS[room.players.length % AVATAR_COLORS.length],
+        joinedAt: Date.now(),
+      };
       await persistRoom({
         ...room,
-        players: room.players.filter((p) => p.id !== botId),
+        players: [...room.players, newPlayer],
         updatedAt: Date.now(),
       });
     },
-    [room, isDemoMode, persistRoom],
+    [room, persistRoom],
+  );
+
+  // Remove bot ou expulsa jogador (Host)
+  const kickPlayer = useCallback(
+    async (targetId: string) => {
+      if (!room || targetId === room.hostId) return;
+      const nextPlayers = room.players.filter((p) => p.id !== targetId);
+      if (nextPlayers.length === room.players.length) return;
+      await persistRoom({
+        ...room,
+        players: nextPlayers,
+        updatedAt: Date.now(),
+      });
+    },
+    [room, persistRoom],
+  );
+
+  // Embaralhar ordem dos jogadores no Lobby (define quem ranqueia primeiro)
+  const shufflePlayersOrder = useCallback(async () => {
+    if (!room || room.phase !== 'lobby' || room.players.length < 2) return;
+    await persistRoom({
+      ...room,
+      players: shuffleArray(room.players),
+      updatedAt: Date.now(),
+    });
+  }, [room, persistRoom]);
+
+  // Transferir coroa de Host para outro jogador humano
+  const transferHost = useCallback(
+    async (newHostId: string) => {
+      if (!room || room.hostId !== playerId || newHostId === playerId) return;
+      const target = room.players.find((p) => p.id === newHostId && !p.isBot);
+      if (!target) return;
+      await persistRoom({
+        ...room,
+        hostId: newHostId,
+        players: room.players.map((p) => ({
+          ...p,
+          isHost: p.id === newHostId,
+        })),
+        updatedAt: Date.now(),
+      });
+    },
+    [room, playerId, persistRoom],
+  );
+
+  // Atualizar cor/emoji do próprio jogador na mesa
+  const updateMyProfile = useCallback(
+    async (partial: { avatarColor?: string; avatarEmoji?: string }) => {
+      if (!room || !playerId) return;
+      const nextPlayers = room.players.map((p) => {
+        if (p.id !== playerId) return p;
+        const nextEmoji =
+          partial.avatarEmoji !== undefined
+            ? partial.avatarEmoji
+            : p.avatarEmoji;
+        const base: Player = {
+          ...p,
+          avatarColor: partial.avatarColor ?? p.avatarColor,
+        };
+        if (nextEmoji) {
+          base.avatarEmoji = nextEmoji;
+        } else {
+          delete base.avatarEmoji;
+        }
+        return base;
+      });
+      await persistRoom({
+        ...room,
+        players: nextPlayers,
+        updatedAt: Date.now(),
+      });
+    },
+    [room, playerId, persistRoom],
   );
 
   const updateConfig = useCallback(
     async (partial: Partial<RoomConfig>) => {
       if (!room) return;
       const nextConfig: RoomConfig = { ...room.config, ...partial };
-      if (nextConfig.decks.length === 0) {
+      if (
+        nextConfig.decks.length === 0 &&
+        (nextConfig.customCards?.length ?? 0) < 5
+      ) {
         nextConfig.decks = ['classico'];
       }
       await persistRoom({
@@ -371,6 +575,7 @@ export function useGameRoom() {
     const { cards, resetUsed } = drawFiveCards(
       room.config.decks,
       room.usedCardIds,
+      room.config.customCards,
     );
     const rankerIndex = (nextRoundNumber - 1) % room.players.length;
     const ranker = room.players[rankerIndex];
@@ -387,6 +592,7 @@ export function useGameRoom() {
       groupGuess: cards.map((c) => c.id),
       guesses: {},
       revealedPositions: [],
+      mulliganUsed: false,
       scored: false,
       roundHits: 0,
       startedAt: Date.now(),
@@ -401,36 +607,121 @@ export function useGameRoom() {
     });
   }, [room, persistRoom]);
 
+  // Mulligan do Ranqueador: trocar 1 carta da rodada por outra inédita
+  const replaceThemeCard = useCallback(
+    async (cardIdToReplace: string) => {
+      if (
+        !room ||
+        !room.currentRound ||
+        room.phase !== 'ranking' ||
+        room.currentRound.mulliganUsed
+      ) {
+        return;
+      }
+
+      const currentIds = room.currentRound.cards.map((c) => c.id);
+      if (!currentIds.includes(cardIdToReplace)) return;
+
+      const replacement = drawReplacementCard(
+        room.config.decks,
+        room.usedCardIds,
+        currentIds,
+        room.config.customCards,
+      );
+      if (!replacement) return;
+
+      const nextCards = room.currentRound.cards.map((c) =>
+        c.id === cardIdToReplace ? replacement : c,
+      );
+
+      await persistRoom({
+        ...room,
+        usedCardIds: [...room.usedCardIds, replacement.id],
+        currentRound: {
+          ...room.currentRound,
+          cards: nextCards,
+          groupGuess: nextCards.map((c) => c.id),
+          mulliganUsed: true,
+        },
+        updatedAt: Date.now(),
+      });
+    },
+    [room, persistRoom],
+  );
+
+  // Pular a vez do Ranqueador atual (caso caia da call ou fique AFK)
+  const skipCurrentRanker = useCallback(async () => {
+    if (!room || !room.currentRound || room.phase !== 'ranking') return;
+    if (room.players.length < 2) return;
+
+    const currentIdx = room.players.findIndex(
+      (p) => p.id === room.currentRound?.rankerId,
+    );
+    const nextRanker = room.players[(currentIdx + 1) % room.players.length];
+
+    const { cards, resetUsed } = drawFiveCards(
+      room.config.decks,
+      room.usedCardIds,
+      room.config.customCards,
+    );
+    const nextUsed = resetUsed
+      ? cards.map((c) => c.id)
+      : [...room.usedCardIds, ...cards.map((c) => c.id)];
+
+    await persistRoom({
+      ...room,
+      usedCardIds: nextUsed,
+      currentRound: {
+        ...room.currentRound,
+        rankerId: nextRanker.id,
+        cards,
+        secretOrder: [],
+        groupGuess: cards.map((c) => c.id),
+        guesses: {},
+        mulliganUsed: false,
+        startedAt: Date.now(),
+      },
+      updatedAt: Date.now(),
+    });
+  }, [room, persistRoom]);
+
   // Ranqueador confirma sua ordem secreta (1º ao 5º)
   const submitSecretRanking = useCallback(
     async (secretOrder: string[]) => {
       if (!room || !room.currentRound || secretOrder.length !== 5) return;
 
+      const now = Date.now();
       const updatedRound: RoundState = {
         ...room.currentRound,
         secretOrder,
         groupGuess: shuffleArray(room.currentRound.cards.map((c) => c.id)),
         guesses: {},
+        guessingStartedAt: now,
       };
 
-      // Em Modo Demo + Competitivo, os bots já enviam seus palpites
-      if (isDemoMode && room.config.scoringMode === 'competitive') {
+      // Em Modo Demo (não presencial) + Competitivo, os bots já enviam seus palpites
+      if (
+        isDemoMode &&
+        !room.isPassAndPlay &&
+        room.config.scoringMode === 'competitive'
+      ) {
         const botGuesses: Record<string, PlayerGuess> = {};
         for (const p of room.players) {
           if (p.isBot && p.id !== room.currentRound.rankerId) {
             botGuesses[p.id] = {
               playerId: p.id,
               order: generateBotGuessOrder(secretOrder),
-              submittedAt: Date.now(),
+              submittedAt: now,
             };
           }
         }
         updatedRound.guesses = botGuesses;
       }
 
-      // Em Modo Demo + Cooperativo, se o jogador humano for o Ranqueador, bots montam o palpite do grupo
+      // Em Modo Demo (não presencial) + Cooperativo, se o humano for o Ranqueador, bots montam o palpite
       if (
         isDemoMode &&
+        !room.isPassAndPlay &&
         room.config.scoringMode === 'coop' &&
         room.currentRound.rankerId === playerId
       ) {
@@ -441,7 +732,7 @@ export function useGameRoom() {
         ...room,
         phase: 'guessing',
         currentRound: updatedRound,
-        updatedAt: Date.now(),
+        updatedAt: now,
       };
 
       await persistRoom(nextRoom);
@@ -466,7 +757,7 @@ export function useGameRoom() {
         groupGuess,
       };
 
-      if (isDemoMode || !db) {
+      if (isLocalRoom || !db) {
         setRoom({
           ...room,
           currentRound: nextRound,
@@ -480,7 +771,7 @@ export function useGameRoom() {
         updatedAt: Date.now(),
       });
     },
-    [room, isDemoMode],
+    [room, isLocalRoom],
   );
 
   // Envia palpite individual (Modo Competitivo)
@@ -510,7 +801,7 @@ export function useGameRoom() {
         },
       };
 
-      if (isDemoMode || !db) {
+      if (isLocalRoom || !db) {
         setRoom({
           ...room,
           currentRound: nextRound,
@@ -524,7 +815,7 @@ export function useGameRoom() {
         updatedAt: Date.now(),
       });
     },
-    [room, isDemoMode, playerId],
+    [room, isLocalRoom, playerId],
   );
 
   // Inicia fase de revelação (trava palpites)
@@ -561,6 +852,7 @@ export function useGameRoom() {
       let roundHits: number;
       let nextTeamScore = baseRoom.teamScore;
       let nextTeamMaxScore = baseRoom.teamMaxScore;
+      const playerHits: Record<string, number> = {};
 
       if (baseRoom.config.scoringMode === 'coop') {
         roundHits = countExactMatches(round.secretOrder, round.groupGuess);
@@ -573,6 +865,7 @@ export function useGameRoom() {
           const guess = round.guesses[p.id];
           if (!guess) return p;
           const hits = countExactMatches(round.secretOrder, guess.order);
+          playerHits[p.id] = hits;
           if (hits > bestHits) bestHits = hits;
           const bonus = hits === 5 ? 2 : 0;
           return { ...p, score: p.score + hits + bonus };
@@ -587,6 +880,7 @@ export function useGameRoom() {
         cards: round.cards,
         secretOrder: round.secretOrder,
         groupGuess: round.groupGuess,
+        ...(Object.keys(playerHits).length > 0 ? { playerHits } : {}),
         hits: roundHits,
         maxHits: 5,
       };
@@ -649,10 +943,11 @@ export function useGameRoom() {
     });
   }, [room, persistRoom]);
 
-  // No Modo Demo, se o Ranqueador for um Bot, ele ordena secretamente após 1.6s
+  // No Modo Demo (não presencial), se o Ranqueador for um Bot, ele ordena secretamente após 1.5s
   useEffect(() => {
     if (
       !isDemoMode ||
+      room?.isPassAndPlay ||
       !room ||
       room.phase !== 'ranking' ||
       !room.currentRound
@@ -676,7 +971,9 @@ export function useGameRoom() {
 
   const isHost = Boolean(room && playerId && room.hostId === playerId);
   const isRanker = Boolean(
-    room?.currentRound && playerId && room.currentRound.rankerId === playerId,
+    room?.currentRound &&
+    (room.isPassAndPlay ||
+      (playerId && room.currentRound.rankerId === playerId)),
   );
   const totalRounds = room ? getTotalRounds(room) : 0;
 
@@ -692,13 +989,21 @@ export function useGameRoom() {
     error,
     passwordRequired,
     createRoom,
+    createPassAndPlayRoom,
     joinRoom,
     leaveRoom,
     deleteRoom,
     addBot,
-    removeBot,
+    addLocalPlayer,
+    removeBot: kickPlayer,
+    kickPlayer,
+    shufflePlayersOrder,
+    transferHost,
+    updateMyProfile,
     updateConfig,
     startNextRound,
+    replaceThemeCard,
+    skipCurrentRanker,
     submitSecretRanking,
     updateGroupGuess,
     submitCompetitiveGuess,
