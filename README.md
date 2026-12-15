@@ -1,173 +1,167 @@
+<div align="center">
+
+<img src="./public/favicon.svg" alt="O Jogo do Ranking" width="96" />
+
 # O Jogo do Ranking
 
-[![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)](https://react.dev/)
-[![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)](https://vite.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
-[![Firebase](https://img.shields.io/badge/Firebase-Firestore_%26_Auth-FFCA28?logo=firebase&logoColor=black)](https://firebase.google.com/)
-[![PWA](https://img.shields.io/badge/PWA-Ready-5A0FC8?logo=pwa&logoColor=white)](https://vite-pwa-org.netlify.app/)
+**O party game online em tempo real onde um jogador ordena 5 temas em segredo — e os outros precisam adivinhar o que passa na cabeça dele.**
 
-Party game online em tempo real onde um jogador ordena **5 temas em segredo**, do que **mais ama (1º)** ao que **mais odeia (5º)**, e os outros tentam adivinhar a ordem dele.
+Do que **mais ama (1º)** ao que **mais odeia (5º)**: teste a sintonia da galera, descubra gostos inesperados e dispute quem conhece melhor a mesa!
 
-## Como jogar
+<br />
 
-1. **Crie ou entre em uma sala** — compartilhe o código, o link direto (`/r/CODIGO`) ou o QR Code com até **10 jogadores** (com suporte opcional a senha).
-2. **Configure a partida no lobby** — escolha os baralhos, o modo de pontuação e a quantidade de rodadas.
-3. **Ordene em segredo** — a cada rodada, o jogador da vez (_Ranker_) recebe 5 cartas de tema e organiza do **1º (Mais ama)** ao **5º (Mais odeia)**.
-4. **Dê o palpite** — os demais jogadores tentam adivinhar a ordem secreta, seja em consenso (**Cooperativo**) ou individualmente (**Competitivo**).
-5. **Revelação e placar** — as posições são reveladas uma a uma (ou todas de uma vez), somando pontos por acerto exato e exibindo o nível de sintonia do grupo ao final da partida.
+[![React](https://img.shields.io/badge/React_19-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-007ACC?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Vite](https://img.shields.io/badge/Vite_8-646CFF?style=for-the-badge&logo=vite&logoColor=FFD62E)](https://vite.dev/)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS_v4-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
+[![Firebase](https://img.shields.io/badge/Firebase-FFCA28?style=for-the-badge&logo=firebase&logoColor=black)](https://firebase.google.com/)
+[![PWA](https://img.shields.io/badge/PWA-5A0FC8?style=for-the-badge&logo=pwa&logoColor=white)](https://web.dev/progressive-web-apps/)
 
-## Funcionalidades
+</div>
 
-- **Multiplayer em tempo real** com Cloud Firestore e Autenticação Anônima do Firebase (sem necessidade de cadastro).
-- **Modo Demo Local automático** — se o Firebase não estiver configurado, o app inicia localmente com suporte a **bots** para jogar ou testar imediatamente.
-- **2 modos de pontuação**:
-  - **Cooperativo**: a mesa discute e monta um único palpite coletivo para medir a sintonia do grupo.
-  - **Competitivo**: cada jogador envia seu próprio palpite e disputa o pódio individual.
-- **3 baralhos temáticos (185 cartas no total)**:
-  - **Clássico** — comidas, rolês, manias e situações do dia a dia.
-  - **Trabalho & Calls** — reuniões, home office, cafezinho, happy hour e vida de time.
-  - **Polêmicos** — opiniões fortes que sempre dividem a mesa.
-- **Convite rápido**: código curto da sala, link direto (`/r/<CODIGO>`), QR Code integrado e proteção opcional por senha.
-- **Experiência interativa**: animações fluidas com Motion, efeitos sonoros, confetes nas revelações e suporte a **PWA** instalável.
-- **Segurança pronta para produção**: regras granulares no Firestore (`firestore.rules`), suporte opcional a Firebase App Check (reCAPTCHA Enterprise ou v3) e headers de segurança (`CSP`, `X-Frame-Options`, `Permissions-Policy`) no `firebase.json`.
+<br />
 
-## Stack
+---
 
-- **Frontend:** React 19, TypeScript 6 (`strict: true`), Vite 8
-- **Estilização & UI:** Tailwind CSS v4 (`@tailwindcss/vite`), Motion (`motion/react`), Hugeicons, `canvas-confetti`, `qrcode.react`
-- **PWA:** `vite-plugin-pwa` (Workbox com `autoUpdate`)
-- **Backend / Realtime:** Firebase (Cloud Firestore, Anonymous Auth, App Check)
-- **Qualidade & Automação:** ESLint 10 (Flat Config), Prettier 3, Husky v9, lint-staged, Commitlint, Commitizen e Semantic Release
+## ✨ Por que O Jogo do Ranking?
 
-## Como rodar localmente
+**O Jogo do Ranking** transforma qualquer encontro presencial ou chamada de vídeo em um desafio divertido de sintonia e debates acalorados. Sem cadastros demorados: crie uma sala, compartilhe o código, o link direto (`/r/CODIGO`) ou o QR Code e comece a jogar em segundos.
+
+### 🚀 Destaques da Experiência
+
+- **⚡ Entrada Sem Burocracia**: Crie ou entre em salas de até **10 jogadores** via código curto, link direto, QR Code e proteção opcional por senha (com autenticação anônima).
+- **🃏 185 Cartas em 3 Baralhos**: Combine temas clássicos, situações de trabalho & calls e polêmicas que sempre dividem a mesa diretamente no lobby.
+- **🤝 Dois Modos de Jogo**: Jogue no modo **Cooperativo** (palpite em consenso para medir a sintonia do grupo) ou **Competitivo** (cada um disputa o pódio individual).
+- **🏆 Revelação Cheia de Suspense**: Descubra as posições uma a uma (ou todas de uma vez), com efeitos sonoros, confetes e selos de sintonia ao final da partida.
+- **⏱️ Partida Sob Medida**: Escolha o número de rodadas (`1 por pessoa`, `4`, `6`, `8`, `10` ou personalizado) e combine os baralhos como quiser.
+- **🤖 Modo Demo Local com Bots**: Jogue ou teste imediatamente sem precisar configurar o Firebase.
+- **🎉 Visual Vibrante & PWA**: Interface animada com Motion, pódio colorido de 1º a 5º e suporte a instalação como aplicativo (PWA).
+
+---
+
+## 🎯 Principais Recursos
+
+<table>
+  <tr>
+    <td width="50%">
+      <h3>🃏 Mecânica &amp; Baralhos</h3>
+      <ul>
+        <li><strong>Ranking Secreto</strong>: A cada rodada, o <em>Ranker</em> da vez recebe 5 cartas e ordena em segredo do 1º (mais ama) ao 5º (mais odeia).</li>
+        <li><strong>Cooperativo ou Competitivo</strong>: Decida se a mesa joga unida por um placar de sintonia ou se cada jogador compete individualmente.</li>
+        <li><strong>Revelação Progressiva</strong>: Revele posição por posição para manter o suspense ou libere todas de uma vez.</li>
+        <li><strong>3 Baralhos Combináveis</strong>: Misture <em>Clássico</em>, <em>Trabalho &amp; Calls</em> e <em>Polêmicos</em> na mesma partida.</li>
+      </ul>
+    </td>
+    <td width="50%">
+      <h3>🤝 Multiplayer &amp; Experiência</h3>
+      <ul>
+        <li><strong>Tempo Real com Firestore</strong>: Estado da sala, palpites, revelações e placar sincronizados instantaneamente.</li>
+        <li><strong>Segurança Dedicada</strong>: Regras granulares no Cloud Firestore (<code>firestore.rules</code>) e suporte opcional a Firebase App Check (reCAPTCHA Enterprise/v3).</li>
+        <li><strong>Modo Demo Instantâneo</strong>: Simule partidas completas com bots direto no navegador, sem precisar de backend.</li>
+        <li><strong>Instalável (PWA)</strong>: Experiência fluida em dispositivos móveis e desktop com suporte a instalação.</li>
+      </ul>
+    </td>
+  </tr>
+</table>
+
+---
+
+## 🃏 Baralhos Disponíveis
+
+O jogo conta com **185 cartas** divididas em 3 baralhos combináveis no lobby:
+
+| Baralho              | Cartas | Descrição                                                    |
+| :------------------- | :----: | :----------------------------------------------------------- |
+| **Clássico**         |   90   | Comidas, rolês, manias e situações do dia a dia.             |
+| **Trabalho & Calls** |   50   | Reuniões, home office, cafezinho, happy hour e vida de time. |
+| **Polêmicos**        |   45   | Opiniões fortes que sempre dividem a mesa!                   |
+
+---
+
+## 🎮 Como Jogar
+
+1. **Crie ou entre em uma sala**: o anfitrião gera um código de sala e compartilha o link (`/r/CODIGO`) ou QR Code com os amigos (opcionalmente protegido por senha).
+2. **Configure o lobby**: escolha os baralhos, o modo de pontuação (**Cooperativo** ou **Competitivo**) e a quantidade de rodadas.
+3. **Ordene em segredo**: na sua vez como _Ranker_, você recebe 5 cartas de tema e as posiciona do **1º (Mais ama)** ao **5º (Mais odeia)**.
+4. **Dê o palpite**: os outros jogadores tentam acertar a ordem exata — discutindo juntos um palpite único (**Cooperativo**) ou enviando palpites individuais (**Competitivo**).
+5. **Revelação e sintonia**: cada acerto exato soma pontos na rodada. Ao final das rodadas, o placar e o selo de sintonia da mesa são revelados!
+
+---
+
+## 🚀 Como Executar
 
 ### Pré-requisitos
 
-- **Node.js** `>=24.10.0` (ou `^22.22.1` — consulte `.nvmrc`)
-- **Yarn**
+- [Node.js](https://nodejs.org/) (`^22.22.1` ou `>=24.10.0` — consulte `.nvmrc`)
+- Gerenciador de pacotes `yarn`
 
 ### Instalação
 
-```bash
-# Clone o repositório
-git clone https://github.com/ialexanderbrito/ranking.git
-cd ranking
+1. **Clone o repositório:**
 
-# Use a versão recomendada do Node.js
-nvm use
-
-# Instale as dependências
-yarn install
-
-# Inicie o servidor de desenvolvimento
-yarn dev
-```
-
-Acesse [http://localhost:5173](http://localhost:5173).
-
-> **Modo Demo Local:** sem configurar as variáveis do Firebase, o jogo funciona normalmente em modo local com bots.
-
-## Configuração do Firebase (Multiplayer Online)
-
-Para habilitar salas multiplayer em tempo real:
-
-1. Crie um projeto no [Firebase Console](https://console.firebase.google.com/).
-2. Ative **Authentication** com o provedor **Anônimo** (_Anonymous_).
-3. Crie um banco **Cloud Firestore**.
-4. Copie o arquivo de exemplo e preencha suas credenciais:
-
-```bash
-cp .env.example .env.local
-```
-
-### Variáveis de ambiente
-
-| Variável                             | Obrigatória | Descrição                                                                           |
-| ------------------------------------ | ----------- | ----------------------------------------------------------------------------------- |
-| `VITE_FIREBASE_API_KEY`              | Sim         | API Key do app web Firebase                                                         |
-| `VITE_FIREBASE_AUTH_DOMAIN`          | Sim         | Auth Domain do projeto Firebase                                                     |
-| `VITE_FIREBASE_PROJECT_ID`           | Sim         | Project ID do Firebase                                                              |
-| `VITE_FIREBASE_STORAGE_BUCKET`       | Sim         | Storage Bucket do Firebase                                                          |
-| `VITE_FIREBASE_MESSAGING_SENDER_ID`  | Sim         | Messaging Sender ID do Firebase                                                     |
-| `VITE_FIREBASE_APP_ID`               | Sim         | App ID do app web Firebase                                                          |
-| `VITE_FIREBASE_RECAPTCHA_SITE_KEY`   | Opcional    | Site Key do reCAPTCHA Enterprise (ou v3) para Firebase App Check                    |
-| `VITE_FIREBASE_APPCHECK_PROVIDER`    | Opcional    | Defina como `v3` apenas se usar reCAPTCHA v3 clássico (padrão: Enterprise)          |
-| `VITE_FIREBASE_APPCHECK_DEBUG_TOKEN` | Opcional    | Em dev local, defina `true` ou informe o debug token registrado no Firebase Console |
-
-5. Publique as regras de segurança do Firestore incluídas no repositório:
-
-```bash
-firebase deploy --only firestore:rules
-```
-
-## Scripts disponíveis
-
-| Comando             | Descrição                                                  |
-| ------------------- | ---------------------------------------------------------- |
-| `yarn dev`          | Inicia o servidor de desenvolvimento Vite                  |
-| `yarn build`        | Executa `type-check` e gera o build de produção em `dist/` |
-| `yarn preview`      | Pré-visualiza localmente o build de produção               |
-| `yarn type-check`   | Executa a checagem de tipos TypeScript (`tsc --noEmit`)    |
-| `yarn lint`         | Executa o ESLint 10 em todo o projeto (`--max-warnings=0`) |
-| `yarn lint:fix`     | Executa o ESLint com correção automática                   |
-| `yarn format`       | Formata todos os arquivos suportados com Prettier 3        |
-| `yarn format:check` | Verifica a formatação sem alterar arquivos                 |
-| `yarn validate`     | Executa `type-check`, `lint` e `format:check` em sequência |
-| `yarn commit`       | Cria um commit guiado seguindo Conventional Commits        |
-
-## Estrutura do projeto
-
-```text
-.
-├── public/                     # Ícones SVG e assets estáticos do PWA
-├── src/
-│   ├── components/
-│   │   ├── GameTable.tsx           # Mesa principal (ranking, palpites, revelação e fim)
-│   │   ├── HomeScreen.tsx          # Tela inicial (criar ou entrar em sala)
-│   │   ├── InviteScreen.tsx        # Tela de convite direto (/r/:code)
-│   │   ├── LobbyScreen.tsx         # Lobby da sala, QR Code, bots e configurações
-│   │   ├── LoadingScreen.tsx       # Overlay de carregamento
-│   │   ├── NotFoundScreen.tsx      # Página 404
-│   │   ├── PartyBackground.tsx     # Fundo temático animado
-│   │   ├── RankingLogo.tsx         # Logotipo do jogo
-│   │   ├── RankingOrderBuilder.tsx # Montador da ordem de 1º a 5º
-│   │   └── ThemeCardView.tsx       # Carta visual de tema
-│   ├── data/
-│   │   └── decks.ts                # Baralhos temáticos e metadados do pódio
-│   ├── hooks/
-│   │   └── useGameRoom.ts          # Estado da sala, sincronização Firestore e modo demo
-│   ├── lib/
-│   │   ├── firebase.ts             # Inicialização Firebase, Auth Anônimo e App Check
-│   │   ├── gameEngine.ts           # Sorteio de cartas, pontuação, bots e selos de sintonia
-│   │   └── soundEffects.ts         # Efeitos sonoros do jogo
-│   ├── types/
-│   │   └── game.ts                 # Tipagens de sala, rodadas, jogadores e cartas
-│   ├── App.tsx                     # Roteamento e composição das telas
-│   ├── index.css                   # Tokens e estilos globais (Tailwind CSS v4)
-│   └── main.tsx                    # Entrypoint da aplicação
-├── firebase.json               # Configuração de Firestore e Firebase Hosting (CSP + SPA)
-├── firestore.rules             # Regras de segurança do Cloud Firestore
-├── vercel.json                 # Rewrite SPA para deploy na Vercel
-└── vite.config.ts              # Configuração Vite 8 + Tailwind CSS v4 + PWA
-```
-
-## Deploy
-
-O projeto já inclui configuração pronta para **Firebase Hosting** e **Vercel**:
-
-- **Firebase Hosting:**
-  ```bash
-  yarn build
-  firebase deploy
-  ```
-- **Vercel:** conecte o repositório, configure as variáveis `VITE_FIREBASE_*` no painel do projeto e o `vercel.json` cuidará automaticamente dos rewrites de SPA (`/r/:code`).
-
-## Contribuição
-
-1. Faça um fork e crie uma branch a partir da `main`.
-2. Antes de abrir o PR, garanta que todas as verificações passem:
    ```bash
-   yarn validate
+   git clone https://github.com/ialexanderbrito/ranking.git
+   cd ranking
    ```
-3. Utilize [Conventional Commits](https://www.conventionalcommits.org/) (você pode rodar `yarn commit` para usar o assistente interativo).
+
+2. **Use a versão recomendada do Node.js e instale as dependências:**
+
+   ```bash
+   nvm use
+   yarn install
+   ```
+
+3. **Inicie o ambiente de desenvolvimento:**
+
+   ```bash
+   yarn dev
+   ```
+
+Acesse [http://localhost:5173](http://localhost:5173) no seu navegador.
+
+> ℹ️ _Por padrão, o projeto funciona em **Modo Demo Local com bots** sem nenhuma configuração. Para habilitar o **Multiplayer Online**, ative **Authentication (Login anônimo)** e **Cloud Firestore** no [Firebase Console](https://console.firebase.google.com/), copie `.env.example` para `.env.local` e preencha suas credenciais (com suporte opcional a App Check via reCAPTCHA Enterprise/v3):_
+>
+> ```bash
+> cp .env.example .env.local
+> ```
+
+### 📜 Scripts Disponíveis
+
+| Comando           | Descrição                                                                |
+| :---------------- | :----------------------------------------------------------------------- |
+| `yarn dev`        | Inicia o servidor de desenvolvimento com Vite.                           |
+| `yarn build`      | Verifica os tipos com TypeScript e gera o build de produção em `dist/`.  |
+| `yarn preview`    | Pré-visualiza localmente o build de produção.                            |
+| `yarn type-check` | Executa a checagem de tipos TypeScript (`tsc --noEmit`).                 |
+| `yarn lint`       | Executa a análise estática de código com ESLint 10 (`--max-warnings=0`). |
+| `yarn format`     | Formata os arquivos suportados com Prettier 3.                           |
+| `yarn validate`   | Executa `type-check`, `lint` e `format:check` em sequência.              |
+| `yarn commit`     | Cria um commit guiado seguindo Conventional Commits.                     |
+
+### ☁️ Deploy no Firebase
+
+Com o [Firebase CLI](https://firebase.google.com/docs/cli) instalado e autenticado:
+
+```bash
+yarn build
+firebase deploy
+```
+
+Isso publica o build da pasta `dist/` no **Firebase Hosting** (com headers de segurança e rewrite SPA configurados em `firebase.json`) e aplica as regras de segurança definidas em `firestore.rules`. O projeto também inclui `vercel.json` pronto para deploy na **Vercel**.
+
+---
+
+## 🛠️ Tecnologias Utilizadas
+
+- **Interface & Componentes**: [React 19](https://react.dev/), [TypeScript 6](https://www.typescriptlang.org/), [Tailwind CSS v4](https://tailwindcss.com/)
+- **Animações, Ícones & Extras**: [Motion](https://motion.dev/), [Hugeicons](https://hugeicons.com/), [canvas-confetti](https://github.com/catdad/canvas-confetti), [qrcode.react](https://github.com/zpao/qrcode.react)
+- **Tempo Real & Hospedagem**: [Firebase](https://firebase.google.com/) (Authentication anônima, Cloud Firestore, App Check e Firebase Hosting)
+- **Build, PWA & Qualidade**: [Vite 8](https://vite.dev/), [vite-plugin-pwa](https://vite-pwa-org.netlify.app/), [ESLint 10](https://eslint.org/) e [Prettier 3](https://prettier.io/)
+
+---
+
+<br />
+
+<div align="center">
+  <sub>Criado com dedicação para descobrir quem realmente conhece a galera em tempo real. 🏆</sub>
+</div>
