@@ -2,65 +2,8 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // ===============================================================
-    // Assumed Data Model
-    // ===============================================================
-    //
-    // Collection: rooms
-    // Document ID: {roomCode} (4-6 uppercase alphanumeric characters, ^[A-Z0-9]{4,6}$)
-    // Fields:
-    //   - code: string (required, immutable, matches document ID)
-    //   - password: string (optional, 0..32 chars)
-    //   - phase: string (required, enum: 'lobby' | 'ranking' | 'guessing' | 'revealing' | 'finished')
-    //   - hostId: string (required, 1..128 chars; equals creator's auth.uid on create; only transferable by current host)
-    //   - config: map (required, RoomConfig)
-    //       - decks: list (required, 0..7 DeckId strings: 'classico' | 'quebra_gelo' | 'polemico' | 'cultura_pop' | 'comidas_roles' | 'nostalgia' | 'picante')
-    //       - customCards: list (optional, 0..25 non-empty strings of 1..200 chars; >= 5 required if decks is empty)
-    //       - scoringMode: string (required, enum: 'coop' | 'competitive')
-    //       - maxRounds: int (required, 0..50; 0 = 1 round per player)
-    //       - timerSeconds: int (required, 0..300)
-    //   - players: list (required, 1..10 Player maps)
-    //       - id: string (required, 1..128 chars)
-    //       - name: string (required, 1..30 chars)
-    //       - score: int (required, 0..10000)
-    //       - isHost: bool (required)
-    //       - isBot: bool (optional)
-    //       - avatarColor: string (required, 1..32 chars)
-    //       - avatarEmoji: string (optional, 0..16 chars)
-    //       - joinedAt: int (required, > 0, Unix ms timestamp)
-    //   - usedCardIds: list (required, 0..500 strings)
-    //   - teamScore: int (required, 0..500)
-    //   - teamMaxScore: int (required, 0..500)
-    //   - currentRound: map | null (required, RoundState when active, null in lobby)
-    //       - number: int (required, 1..100)
-    //       - rankerId: string (required, 1..128 chars)
-    //       - cards: list (required, exactly 5 ThemeCard maps: id, deck [DeckId | 'custom'], text, tone, optional isCustom)
-    //       - secretOrder: list (required, 0 or 5 card ID strings)
-    //       - groupGuess: list (required, 5 card ID strings)
-    //       - guesses: map (required, 0..10 PlayerGuess maps keyed by playerId)
-    //       - revealedPositions: list (required, 0..5 ints in 0..4)
-    //       - mulliganUsed: bool (optional)
-    //       - guessingStartedAt: int (optional, > 0, Unix ms timestamp)
-    //       - scored: bool (required)
-    //       - roundHits: int (required, 0..5)
-    //       - startedAt: int (required, > 0, Unix ms timestamp)
-    //   - history: list (required, 0..100 RoundHistoryEntry maps)
-    //   - createdAt: int (required, immutable, > 0, Unix ms timestamp)
-    //   - updatedAt: int (required, >= createdAt, Unix ms timestamp)
-    //
-    // ===============================================================
-
-    // ===============================================================
-    // Helper Functions
-    // ===============================================================
-
     function isAuthenticated() {
       return request.auth != null;
-    }
-
-    function isOwner(userId) {
-      return isAuthenticated() && request.auth.uid == userId;
     }
 
     function isHost() {
@@ -117,7 +60,6 @@ service cloud.firestore {
 
     function isValidDecks(decks) {
       return decks is list &&
-             decks.size() >= 0 &&
              decks.size() <= 7 &&
              (decks.size() < 1 || isValidDeck(decks[0])) &&
              (decks.size() < 2 || isValidDeck(decks[1])) &&
@@ -135,31 +77,36 @@ service cloud.firestore {
     function isValidCustomCards(cards) {
       return cards is list &&
              cards.size() <= 25 &&
-             (cards.size() < 1 || isValidCustomCardText(cards[0])) &&
-             (cards.size() < 2 || isValidCustomCardText(cards[1])) &&
-             (cards.size() < 3 || isValidCustomCardText(cards[2])) &&
-             (cards.size() < 4 || isValidCustomCardText(cards[3])) &&
-             (cards.size() < 5 || isValidCustomCardText(cards[4])) &&
-             (cards.size() < 6 || isValidCustomCardText(cards[5])) &&
-             (cards.size() < 7 || isValidCustomCardText(cards[6])) &&
-             (cards.size() < 8 || isValidCustomCardText(cards[7])) &&
-             (cards.size() < 9 || isValidCustomCardText(cards[8])) &&
-             (cards.size() < 10 || isValidCustomCardText(cards[9])) &&
-             (cards.size() < 11 || isValidCustomCardText(cards[10])) &&
-             (cards.size() < 12 || isValidCustomCardText(cards[11])) &&
-             (cards.size() < 13 || isValidCustomCardText(cards[12])) &&
-             (cards.size() < 14 || isValidCustomCardText(cards[13])) &&
-             (cards.size() < 15 || isValidCustomCardText(cards[14])) &&
-             (cards.size() < 16 || isValidCustomCardText(cards[15])) &&
-             (cards.size() < 17 || isValidCustomCardText(cards[16])) &&
-             (cards.size() < 18 || isValidCustomCardText(cards[17])) &&
-             (cards.size() < 19 || isValidCustomCardText(cards[18])) &&
-             (cards.size() < 20 || isValidCustomCardText(cards[19])) &&
-             (cards.size() < 21 || isValidCustomCardText(cards[20])) &&
-             (cards.size() < 22 || isValidCustomCardText(cards[21])) &&
-             (cards.size() < 23 || isValidCustomCardText(cards[22])) &&
-             (cards.size() < 24 || isValidCustomCardText(cards[23])) &&
-             (cards.size() < 25 || isValidCustomCardText(cards[24]));
+             (
+               cards.size() == 0 ||
+               (
+                 (cards.size() < 1 || isValidCustomCardText(cards[0])) &&
+                 (cards.size() < 2 || isValidCustomCardText(cards[1])) &&
+                 (cards.size() < 3 || isValidCustomCardText(cards[2])) &&
+                 (cards.size() < 4 || isValidCustomCardText(cards[3])) &&
+                 (cards.size() < 5 || isValidCustomCardText(cards[4])) &&
+                 (cards.size() < 6 || isValidCustomCardText(cards[5])) &&
+                 (cards.size() < 7 || isValidCustomCardText(cards[6])) &&
+                 (cards.size() < 8 || isValidCustomCardText(cards[7])) &&
+                 (cards.size() < 9 || isValidCustomCardText(cards[8])) &&
+                 (cards.size() < 10 || isValidCustomCardText(cards[9])) &&
+                 (cards.size() < 11 || isValidCustomCardText(cards[10])) &&
+                 (cards.size() < 12 || isValidCustomCardText(cards[11])) &&
+                 (cards.size() < 13 || isValidCustomCardText(cards[12])) &&
+                 (cards.size() < 14 || isValidCustomCardText(cards[13])) &&
+                 (cards.size() < 15 || isValidCustomCardText(cards[14])) &&
+                 (cards.size() < 16 || isValidCustomCardText(cards[15])) &&
+                 (cards.size() < 17 || isValidCustomCardText(cards[16])) &&
+                 (cards.size() < 18 || isValidCustomCardText(cards[17])) &&
+                 (cards.size() < 19 || isValidCustomCardText(cards[18])) &&
+                 (cards.size() < 20 || isValidCustomCardText(cards[19])) &&
+                 (cards.size() < 21 || isValidCustomCardText(cards[20])) &&
+                 (cards.size() < 22 || isValidCustomCardText(cards[21])) &&
+                 (cards.size() < 23 || isValidCustomCardText(cards[22])) &&
+                 (cards.size() < 24 || isValidCustomCardText(cards[23])) &&
+                 (cards.size() < 25 || isValidCustomCardText(cards[24]))
+               )
+             );
     }
 
     function isValidCardId(id) {
@@ -223,12 +170,27 @@ service cloud.firestore {
     function isRemovingPlayerAt(prevPlayers, nextPlayers, idx, uid) {
       return prevPlayers.size() > idx &&
              prevPlayers[idx].id == uid &&
-             prevPlayers[0:idx].concat(prevPlayers[idx + 1:prevPlayers.size()]) == nextPlayers;
+             prevPlayers[0:idx] == nextPlayers[0:idx] &&
+             prevPlayers[idx + 1:prevPlayers.size()] == nextPlayers[idx:nextPlayers.size()];
     }
 
-    // ===============================================================
-    // Domain Validators (Used in BOTH create and update)
-    // ===============================================================
+    function isSamePlayerExceptAvatar(prev, next, uid) {
+      return prev.id == uid &&
+             next.id == uid &&
+             next.name == prev.name &&
+             next.score == prev.score &&
+             next.isHost == prev.isHost &&
+             next.joinedAt == prev.joinedAt &&
+             (('isBot' in prev) == ('isBot' in next)) &&
+             (!('isBot' in prev) || next.isBot == prev.isBot);
+    }
+
+    function isUpdatingPlayerAvatarAt(prevPlayers, nextPlayers, idx, uid) {
+      return prevPlayers.size() > idx &&
+             isSamePlayerExceptAvatar(prevPlayers[idx], nextPlayers[idx], uid) &&
+             prevPlayers[0:idx] == nextPlayers[0:idx] &&
+             prevPlayers[idx + 1:prevPlayers.size()] == nextPlayers[idx + 1:nextPlayers.size()];
+    }
 
     function isValidConfig(config) {
       return config is map &&
@@ -344,10 +306,9 @@ service cloud.firestore {
              isValidRound(data.currentRound) &&
              data.history is list && data.history.size() <= 100 &&
              data.createdAt is int && data.createdAt > 0 &&
-             data.updatedAt is int && data.updatedAt >= data.createdAt;
+             data.updatedAt is int && data.updatedAt > 0;
     }
 
-    // Validate updates by the current host, including transferring hostId to an existing non-bot player
     function isValidHostUpdate() {
       return isHost() &&
              (
@@ -356,7 +317,6 @@ service cloud.firestore {
              );
     }
 
-    // Validate allowed phase transitions for the current round's ranker (including 1x Mulligan)
     function isValidRankerUpdate() {
       let prevPhase = resource.data.phase;
       let nextPhase = request.resource.data.phase;
@@ -383,7 +343,6 @@ service cloud.firestore {
              );
     }
 
-    // Validate a newly appended lobby player entry
     function isValidNewLobbyPlayer(newPlayer, uid) {
       return newPlayer.id == uid &&
              newPlayer.score == 0 &&
@@ -391,22 +350,42 @@ service cloud.firestore {
              (!('isBot' in newPlayer) || newPlayer.isBot == false);
     }
 
-    // Validate a new player joining a room in the lobby phase without tampering with existing players
     function isJoiningLobby() {
       let prevPlayers = resource.data.players;
       let prevCount = prevPlayers.size();
       let nextPlayers = request.resource.data.players;
       return resource.data.phase == 'lobby' &&
              request.resource.data.phase == 'lobby' &&
+             uidNotModified() &&
              request.resource.data.diff(resource.data).affectedKeys().hasOnly(['players', 'updatedAt']) &&
              nextPlayers.size() == prevCount + 1 &&
              nextPlayers.size() <= 10 &&
              !isPlayerInList(prevPlayers, request.auth.uid) &&
-             prevPlayers.concat([nextPlayers[prevCount]]) == nextPlayers &&
+             nextPlayers[0:prevCount] == prevPlayers &&
              isValidNewLobbyPlayer(nextPlayers[prevCount], request.auth.uid);
     }
 
-    // Validate an authenticated player removing only themselves from a room (with host handoff if the host leaves)
+    function isUpdatingOwnProfile() {
+      let prevPlayers = resource.data.players;
+      let nextPlayers = request.resource.data.players;
+      let uid = request.auth.uid;
+      return uidNotModified() &&
+             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['players', 'updatedAt']) &&
+             nextPlayers.size() == prevPlayers.size() &&
+             (
+               isUpdatingPlayerAvatarAt(prevPlayers, nextPlayers, 0, uid) ||
+               isUpdatingPlayerAvatarAt(prevPlayers, nextPlayers, 1, uid) ||
+               isUpdatingPlayerAvatarAt(prevPlayers, nextPlayers, 2, uid) ||
+               isUpdatingPlayerAvatarAt(prevPlayers, nextPlayers, 3, uid) ||
+               isUpdatingPlayerAvatarAt(prevPlayers, nextPlayers, 4, uid) ||
+               isUpdatingPlayerAvatarAt(prevPlayers, nextPlayers, 5, uid) ||
+               isUpdatingPlayerAvatarAt(prevPlayers, nextPlayers, 6, uid) ||
+               isUpdatingPlayerAvatarAt(prevPlayers, nextPlayers, 7, uid) ||
+               isUpdatingPlayerAvatarAt(prevPlayers, nextPlayers, 8, uid) ||
+               isUpdatingPlayerAvatarAt(prevPlayers, nextPlayers, 9, uid)
+             );
+    }
+
     function isLeavingRoom() {
       let prevPlayers = resource.data.players;
       let nextPlayers = request.resource.data.players;
@@ -442,7 +421,6 @@ service cloud.firestore {
              );
     }
 
-    // Validate a non-ranker player updating the shared groupGuess or starting reveal in coop mode
     function isUpdatingGroupGuess() {
       let uid = request.auth.uid;
       let prevRound = resource.data.currentRound;
@@ -468,7 +446,6 @@ service cloud.firestore {
              );
     }
 
-    // Validate an individual PlayerGuess entry in competitive mode
     function isValidPlayerGuess(guess, uid) {
       return guess is map &&
              hasRequiredFields(guess, ['playerId', 'order', 'submittedAt']) &&
@@ -478,7 +455,6 @@ service cloud.firestore {
              guess.submittedAt is int && guess.submittedAt > 0;
     }
 
-    // Validate a non-ranker player submitting only their own guess during guessing phase in competitive mode
     function isSubmittingCompetitiveGuess() {
       let uid = request.auth.uid;
       let prevRound = resource.data.currentRound;
@@ -497,18 +473,11 @@ service cloud.firestore {
              isValidPlayerGuess(nextRound.guesses[uid], uid);
     }
 
-    // ===============================================================
-    // Collection Rules
-    // ===============================================================
-
     match /rooms/{roomCode} {
-      // Any authenticated user can fetch/listen to a specific room by its code
       allow get: if isAuthenticated() && isValidRoomCode(roomCode);
 
-      // Deny collection listing so room codes cannot be enumerated/scraped
       allow list: if false;
 
-      // Any authenticated user can create a new room as host in the lobby phase
       allow create: if isAuthenticated() &&
                        uidUnchanged() &&
                        isValidRoom(request.resource.data, roomCode) &&
@@ -519,11 +488,11 @@ service cloud.firestore {
                        request.resource.data.history.size() == 0 &&
                        request.resource.data.teamScore == 0 &&
                        request.resource.data.teamMaxScore == 0 &&
+                       request.resource.data.players.size() == 1 &&
                        request.resource.data.players[0].id == request.auth.uid &&
                        request.resource.data.players[0].isHost == true &&
                        request.resource.data.players[0].score == 0;
 
-      // Host (including host transfer), current round ranker, joining lobby players, leaving players, coop group guessers, or competitive guessers
       allow update: if isAuthenticated() &&
                        areImmutableFieldsUnchanged(['code', 'createdAt']) &&
                        isValidRoom(request.resource.data, roomCode) &&
@@ -531,16 +500,15 @@ service cloud.firestore {
                          isValidHostUpdate() ||
                          isValidRankerUpdate() ||
                          isJoiningLobby() ||
+                         isUpdatingOwnProfile() ||
                          isLeavingRoom() ||
                          isUpdatingGroupGuess() ||
                          isSubmittingCompetitiveGuess()
                        );
 
-      // Only the room host can delete the room
       allow delete: if isHost();
     }
 
-    // Default deny for all other paths
     match /{document=**} {
       allow read, write: if false;
     }
