@@ -15,6 +15,13 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import { AnimatePresence, motion } from 'motion/react';
 
 import { ALL_THEME_CARDS, PODIUM_META } from '@/data/decks';
+import { AVATAR_COLORS } from '@/lib/gameEngine';
+import {
+  AVATAR_EMOJIS,
+  loadPlayerPrefs,
+  savePlayerPrefs,
+} from '@/lib/playerPrefs';
+import type { PlayerProfile } from '@/types/game';
 
 import { RankingLogo } from './RankingLogo';
 
@@ -23,8 +30,13 @@ interface HomeScreenProps {
   loading: boolean;
   error: string | null;
   passwordRequired: boolean;
-  onCreateRoom: (name: string, forceDemo?: boolean, password?: string) => void;
-  onJoinRoom: (code: string, name: string, password?: string) => void;
+  onCreateRoom: (
+    profile: PlayerProfile,
+    forceDemo?: boolean,
+    password?: string,
+  ) => void;
+  onCreatePassAndPlay: (profile: PlayerProfile) => void;
+  onJoinRoom: (code: string, profile: PlayerProfile, password?: string) => void;
 }
 
 const SHOWCASE_PODIUM = [
@@ -61,6 +73,12 @@ const SHOWCASE_SAMPLES: ShowcaseSample[] = [
     mid: 'Ketchup na pizza',
     hate: 'Uva passa no arroz',
   },
+  {
+    deckLabel: 'Nostalgia 90/2000',
+    love: 'Assistir TV Globinho cedo',
+    mid: 'Alugar DVD na sexta',
+    hate: 'Internet discada caindo',
+  },
 ];
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({
@@ -69,24 +87,55 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   error,
   passwordRequired,
   onCreateRoom,
+  onCreatePassAndPlay,
   onJoinRoom,
 }) => {
+  const initialPrefs = loadPlayerPrefs();
   const [activeTab, setActiveTab] = useState<'create' | 'join'>('create');
-  const [name, setName] = useState('');
+  const [name, setName] = useState(initialPrefs.name);
+  const [avatarColor, setAvatarColor] = useState(initialPrefs.avatarColor);
+  const [avatarEmoji, setAvatarEmoji] = useState(initialPrefs.avatarEmoji);
+  const [showAvatarPicker, setShowAvatarPicker] = useState(false);
   const [joinCode, setJoinCode] = useState('');
   const [useCreatePassword, setUseCreatePassword] = useState(false);
   const [createPassword, setCreatePassword] = useState('');
   const [joinPassword, setJoinPassword] = useState('');
   const [showRules, setShowRules] = useState(false);
+  const [rulesTab, setRulesTab] = useState<'online' | 'pass'>('online');
   const [sampleIndex, setSampleIndex] = useState(0);
 
   const currentSample = SHOWCASE_SAMPLES[sampleIndex];
   const avatarInitial = (name.trim() || 'J').slice(0, 1).toUpperCase();
 
+  const buildProfile = (fallbackName: string): PlayerProfile => {
+    const cleanName = name.trim() || fallbackName;
+    savePlayerPrefs({ name: name.trim(), avatarColor, avatarEmoji });
+    return {
+      name: cleanName,
+      avatarColor,
+      avatarEmoji: avatarEmoji || undefined,
+    };
+  };
+
+  const handleNameChange = (value: string) => {
+    setName(value);
+    savePlayerPrefs({ name: value });
+  };
+
+  const handleColorPick = (color: string) => {
+    setAvatarColor(color);
+    savePlayerPrefs({ avatarColor: color });
+  };
+
+  const handleEmojiPick = (emoji: string) => {
+    setAvatarEmoji(emoji);
+    savePlayerPrefs({ avatarEmoji: emoji });
+  };
+
   const handleCreateOnline = (e: React.FormEvent) => {
     e.preventDefault();
     onCreateRoom(
-      name.trim() || 'Jogador 1',
+      buildProfile('Jogador 1'),
       false,
       useCreatePassword ? createPassword : '',
     );
@@ -95,7 +144,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const handleJoin = (e: React.FormEvent) => {
     e.preventDefault();
     if (!joinCode.trim()) return;
-    onJoinRoom(joinCode, name.trim() || 'Jogador', joinPassword);
+    onJoinRoom(joinCode, buildProfile('Jogador'), joinPassword);
   };
 
   const cycleSample = () => {
@@ -108,7 +157,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#0F3554] bg-white px-3 py-1 font-display text-xs font-bold text-[#0F3554] tabular-nums shadow-[0_2px_0_#0F3554]">
-            {ALL_THEME_CARDS.length} cartas
+            {ALL_THEME_CARDS.length} cartas · 7 baralhos
           </span>
           <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#0F3554] bg-[#DFF5FD] px-3 py-1 font-display text-xs font-bold text-[#0F3554] shadow-[0_2px_0_#0F3554]">
             <HugeiconsIcon icon={UserGroupIcon} size={13} strokeWidth={2.5} />2
@@ -274,200 +323,273 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </div>
 
             <div className="flex flex-1 flex-col justify-between p-5 sm:p-6">
-              {/* Mode Tabs: Criar Sala vs Entrar */}
-              <div className="mb-5 grid grid-cols-2 gap-1.5 rounded-2xl border-2 border-[#0F3554]/12 bg-[#FCE4EC]/55 p-1">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('create')}
-                  className={`press-tactile flex cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2.5 font-display text-sm font-bold ${
-                    activeTab === 'create'
-                      ? 'border-2 border-[#0F3554] bg-[#F06EAA] text-white shadow-[0_2px_0_#0F3554]'
-                      : 'text-[#0F3554]/70 hover:text-[#0F3554]'
-                  }`}
-                >
-                  <HugeiconsIcon
-                    icon={AddCircleIcon}
-                    size={16}
-                    strokeWidth={2.4}
-                  />
-                  Criar Sala
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('join')}
-                  className={`press-tactile flex cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2.5 font-display text-sm font-bold ${
-                    activeTab === 'join'
-                      ? 'border-2 border-[#0F3554] bg-[#5EC4E8] text-[#0F3554] shadow-[0_2px_0_#0F3554]'
-                      : 'text-[#0F3554]/70 hover:text-[#0F3554]'
-                  }`}
-                >
-                  <HugeiconsIcon
-                    icon={Login01Icon}
-                    size={16}
-                    strokeWidth={2.4}
-                  />
-                  Entrar
-                </button>
-              </div>
-
-              {/* Shared Nickname Field with Live Avatar Tile Preview */}
-              <div className="mb-4">
-                <label
-                  htmlFor="player-name"
-                  className="mb-1.5 block text-[11px] font-extrabold tracking-wider text-[#1D4E78] uppercase"
-                >
-                  Seu Apelido na Mesa
-                </label>
-                <div className="flex items-center gap-2.5">
-                  <div
-                    aria-hidden="true"
-                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border-2 border-[#0F3554] bg-[#F06EAA] font-display text-lg font-bold text-white shadow-[0_3px_0_#0F3554]"
-                  >
-                    {avatarInitial}
-                  </div>
-                  <input
-                    id="player-name"
-                    type="text"
-                    maxLength={18}
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="Ex: Alex, Mari, Dani..."
-                    className="h-12 w-full rounded-2xl border-2 border-[#0F3554]/20 bg-[#FFF8F9] px-4 text-sm font-bold text-[#0F3554] transition-colors placeholder:text-[#0F3554]/40 focus:border-[#F06EAA] focus:bg-white focus:outline-none sm:text-base"
-                  />
-                </div>
-              </div>
-
-              {error && (
-                <div className="mb-4 rounded-2xl border-2 border-[#F06EAA]/40 bg-[#FDE3F0] p-3 text-xs font-bold text-[#9E245E] sm:text-sm">
-                  {error}
-                </div>
-              )}
-
-              {activeTab === 'create' ? (
-                <form onSubmit={handleCreateOnline} className="space-y-3">
+              <div>
+                {/* Mode Tabs: Criar Sala vs Entrar */}
+                <div className="mb-4 grid grid-cols-2 gap-1.5 rounded-2xl border-2 border-[#0F3554]/12 bg-[#FCE4EC]/55 p-1">
                   <button
                     type="button"
-                    onClick={() => {
-                      setUseCreatePassword((prev) => !prev);
-                      if (useCreatePassword) setCreatePassword('');
-                    }}
-                    className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-extrabold text-[#1D4E78] transition-colors hover:text-[#0F3554]"
-                  >
-                    <HugeiconsIcon
-                      icon={LockPasswordIcon}
-                      size={14}
-                      strokeWidth={2.3}
-                    />
-                    {useCreatePassword
-                      ? 'Remover senha da sala'
-                      : 'Proteger sala com senha (opcional)'}
-                  </button>
-
-                  {useCreatePassword && (
-                    <input
-                      type="password"
-                      maxLength={32}
-                      value={createPassword}
-                      onChange={(e) => setCreatePassword(e.target.value)}
-                      placeholder="Digite uma senha para a sala..."
-                      className="w-full rounded-2xl border-2 border-[#0F3554]/20 bg-[#FFF8F9] px-4 py-2.5 text-sm font-bold text-[#0F3554] transition-colors placeholder:text-[#0F3554]/40 focus:border-[#F06EAA] focus:bg-white focus:outline-none"
-                    />
-                  )}
-
-                  <button
-                    type="submit"
-                    disabled={loading || !isFirebaseConfigured}
-                    className="btn-party-primary flex h-13 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl px-5 font-display text-base font-bold disabled:cursor-not-allowed disabled:opacity-55 sm:text-lg"
+                    onClick={() => setActiveTab('create')}
+                    className={`press-tactile flex cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2 font-display text-sm font-bold ${
+                      activeTab === 'create'
+                        ? 'border-2 border-[#0F3554] bg-[#F06EAA] text-white shadow-[0_2px_0_#0F3554]'
+                        : 'text-[#0F3554]/70 hover:text-[#0F3554]'
+                    }`}
                   >
                     <HugeiconsIcon
                       icon={AddCircleIcon}
-                      size={20}
-                      strokeWidth={2.3}
+                      size={16}
+                      strokeWidth={2.4}
                     />
-                    {loading ? 'Criando sala...' : 'Criar Sala Online'}
+                    Criar Sala
                   </button>
-
-                  {!isFirebaseConfigured && (
-                    <p className="text-center text-[11px] font-bold text-[#1D4E78]/80">
-                      Configure o Firebase no <code>.env.local</code> para
-                      habilitar salas online em tempo real.
-                    </p>
-                  )}
-                </form>
-              ) : (
-                <form onSubmit={handleJoin} className="space-y-3">
-                  <div>
-                    <label
-                      htmlFor="room-code"
-                      className="mb-1.5 block text-[11px] font-extrabold tracking-wider text-[#1D4E78] uppercase"
-                    >
-                      Código da Sala
-                    </label>
-                    <input
-                      id="room-code"
-                      type="text"
-                      maxLength={6}
-                      value={joinCode}
-                      onChange={(e) =>
-                        setJoinCode(e.target.value.toUpperCase())
-                      }
-                      placeholder="EX: K9P4M"
-                      className="w-full rounded-2xl border-2 border-[#0F3554]/20 bg-[#FFF8F9] px-4 py-3 text-center font-display text-lg font-bold tracking-[0.24em] text-[#0F3554] uppercase transition-colors placeholder:tracking-normal placeholder:text-[#0F3554]/35 focus:border-[#5EC4E8] focus:bg-white focus:outline-none"
-                    />
-                  </div>
-
-                  {passwordRequired && (
-                    <input
-                      type="password"
-                      maxLength={32}
-                      value={joinPassword}
-                      onChange={(e) => setJoinPassword(e.target.value)}
-                      placeholder="Senha da sala..."
-                      className="w-full rounded-2xl border-2 border-[#0F3554]/20 bg-[#FFF8F9] px-4 py-2.5 text-sm font-bold text-[#0F3554] transition-colors placeholder:text-[#0F3554]/40 focus:border-[#5EC4E8] focus:bg-white focus:outline-none"
-                    />
-                  )}
-
                   <button
-                    type="submit"
-                    disabled={
-                      loading || !joinCode.trim() || !isFirebaseConfigured
-                    }
-                    className="btn-party-sky flex h-13 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl px-5 font-display text-base font-bold disabled:cursor-not-allowed disabled:opacity-55 sm:text-lg"
+                    type="button"
+                    onClick={() => setActiveTab('join')}
+                    className={`press-tactile flex cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2 font-display text-sm font-bold ${
+                      activeTab === 'join'
+                        ? 'border-2 border-[#0F3554] bg-[#5EC4E8] text-[#0F3554] shadow-[0_2px_0_#0F3554]'
+                        : 'text-[#0F3554]/70 hover:text-[#0F3554]'
+                    }`}
                   >
                     <HugeiconsIcon
                       icon={Login01Icon}
-                      size={20}
-                      strokeWidth={2.3}
+                      size={16}
+                      strokeWidth={2.4}
                     />
-                    {loading ? 'Entrando...' : 'Entrar na Mesa'}
+                    Entrar
                   </button>
-                </form>
-              )}
+                </div>
+
+                {/* Shared Nickname Field with Clickable Avatar Color/Emoji Picker */}
+                <div className="mb-3.5">
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <label
+                      htmlFor="player-name"
+                      className="text-[11px] font-extrabold tracking-wider text-[#1D4E78] uppercase"
+                    >
+                      Seu Apelido & Avatar
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setShowAvatarPicker((prev) => !prev)}
+                      className="cursor-pointer text-[11px] font-extrabold text-[#C94483] hover:underline"
+                    >
+                      {showAvatarPicker ? 'Fechar cores' : 'Personalizar'}
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setShowAvatarPicker((prev) => !prev)}
+                      title="Clique para trocar cor ou emoji do avatar"
+                      style={{ backgroundColor: avatarColor }}
+                      className="press-tactile flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-2xl border-2 border-[#0F3554] font-display text-lg font-bold text-white shadow-[0_3px_0_#0F3554]"
+                    >
+                      {avatarEmoji || avatarInitial}
+                    </button>
+                    <input
+                      id="player-name"
+                      type="text"
+                      maxLength={18}
+                      value={name}
+                      onChange={(e) => handleNameChange(e.target.value)}
+                      placeholder="Ex: Alex, Mari, Dani..."
+                      className="h-12 w-full rounded-2xl border-2 border-[#0F3554]/20 bg-[#FFF8F9] px-4 text-sm font-bold text-[#0F3554] transition-colors placeholder:text-[#0F3554]/40 focus:border-[#F06EAA] focus:bg-white focus:outline-none sm:text-base"
+                    />
+                  </div>
+
+                  {/* Inline Avatar Color + Emoji Tray */}
+                  <AnimatePresence initial={false}>
+                    {showAvatarPicker && (
+                      <motion.div
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: 'auto' }}
+                        exit={{ opacity: 0, height: 0 }}
+                        transition={{ duration: 0.18 }}
+                        className="overflow-hidden"
+                      >
+                        <div className="mt-2.5 space-y-2 rounded-2xl border-2 border-[#0F3554]/12 bg-[#FFF8EA] p-2.5">
+                          <div className="flex flex-wrap gap-1.5">
+                            {AVATAR_COLORS.slice(0, 8).map((color) => (
+                              <button
+                                key={color}
+                                type="button"
+                                onClick={() => handleColorPick(color)}
+                                aria-label={`Cor ${color}`}
+                                style={{ backgroundColor: color }}
+                                className={`h-6 w-6 cursor-pointer rounded-full border-2 transition-transform ${
+                                  avatarColor === color
+                                    ? 'scale-110 border-[#0F3554] ring-2 ring-[#0F3554]/25'
+                                    : 'border-white hover:scale-105'
+                                }`}
+                              />
+                            ))}
+                          </div>
+                          <div className="flex flex-wrap gap-1">
+                            {AVATAR_EMOJIS.map((emoji) => (
+                              <button
+                                key={emoji || 'letter'}
+                                type="button"
+                                onClick={() => handleEmojiPick(emoji)}
+                                className={`flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border text-xs font-bold ${
+                                  avatarEmoji === emoji
+                                    ? 'border-[#0F3554] bg-white shadow-[0_1px_0_#0F3554]'
+                                    : 'border-transparent hover:bg-white/70'
+                                }`}
+                              >
+                                {emoji || avatarInitial}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+
+                {error && (
+                  <div className="mb-3.5 rounded-2xl border-2 border-[#F06EAA]/40 bg-[#FDE3F0] p-3 text-xs font-bold text-[#9E245E] sm:text-sm">
+                    {error}
+                  </div>
+                )}
+
+                {activeTab === 'create' ? (
+                  <form onSubmit={handleCreateOnline} className="space-y-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUseCreatePassword((prev) => !prev);
+                        if (useCreatePassword) setCreatePassword('');
+                      }}
+                      className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-extrabold text-[#1D4E78] transition-colors hover:text-[#0F3554]"
+                    >
+                      <HugeiconsIcon
+                        icon={LockPasswordIcon}
+                        size={14}
+                        strokeWidth={2.3}
+                      />
+                      {useCreatePassword
+                        ? 'Remover senha da sala'
+                        : 'Proteger sala com senha (opcional)'}
+                    </button>
+
+                    {useCreatePassword && (
+                      <input
+                        type="password"
+                        maxLength={32}
+                        value={createPassword}
+                        onChange={(e) => setCreatePassword(e.target.value)}
+                        placeholder="Digite uma senha para a sala..."
+                        className="w-full rounded-2xl border-2 border-[#0F3554]/20 bg-[#FFF8F9] px-4 py-2.5 text-sm font-bold text-[#0F3554] transition-colors placeholder:text-[#0F3554]/40 focus:border-[#F06EAA] focus:bg-white focus:outline-none"
+                      />
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={loading || !isFirebaseConfigured}
+                      className="btn-party-primary flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl px-5 font-display text-base font-bold disabled:cursor-not-allowed disabled:opacity-55"
+                    >
+                      <HugeiconsIcon
+                        icon={AddCircleIcon}
+                        size={20}
+                        strokeWidth={2.3}
+                      />
+                      {loading ? 'Criando sala...' : 'Criar Sala Online'}
+                    </button>
+
+                    {!isFirebaseConfigured && (
+                      <p className="text-center text-[11px] font-bold text-[#1D4E78]/80">
+                        Configure o Firebase no <code>.env.local</code> para
+                        salas online.
+                      </p>
+                    )}
+                  </form>
+                ) : (
+                  <form onSubmit={handleJoin} className="space-y-3">
+                    <div>
+                      <label
+                        htmlFor="room-code"
+                        className="mb-1.5 block text-[11px] font-extrabold tracking-wider text-[#1D4E78] uppercase"
+                      >
+                        Código da Sala
+                      </label>
+                      <input
+                        id="room-code"
+                        type="text"
+                        maxLength={6}
+                        value={joinCode}
+                        onChange={(e) =>
+                          setJoinCode(e.target.value.toUpperCase())
+                        }
+                        placeholder="EX: K9P4M"
+                        className="w-full rounded-2xl border-2 border-[#0F3554]/20 bg-[#FFF8F9] px-4 py-2.5 text-center font-display text-lg font-bold tracking-[0.24em] text-[#0F3554] uppercase transition-colors placeholder:tracking-normal placeholder:text-[#0F3554]/35 focus:border-[#5EC4E8] focus:bg-white focus:outline-none"
+                      />
+                    </div>
+
+                    {passwordRequired && (
+                      <input
+                        type="password"
+                        maxLength={32}
+                        value={joinPassword}
+                        onChange={(e) => setJoinPassword(e.target.value)}
+                        placeholder="Senha da sala..."
+                        className="w-full rounded-2xl border-2 border-[#0F3554]/20 bg-[#FFF8F9] px-4 py-2.5 text-sm font-bold text-[#0F3554] transition-colors placeholder:text-[#0F3554]/40 focus:border-[#5EC4E8] focus:bg-white focus:outline-none"
+                      />
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={
+                        loading || !joinCode.trim() || !isFirebaseConfigured
+                      }
+                      className="btn-party-sky flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl px-5 font-display text-base font-bold disabled:cursor-not-allowed disabled:opacity-55"
+                    >
+                      <HugeiconsIcon
+                        icon={Login01Icon}
+                        size={20}
+                        strokeWidth={2.3}
+                      />
+                      {loading ? 'Entrando...' : 'Entrar na Mesa'}
+                    </button>
+                  </form>
+                )}
+              </div>
             </div>
 
-            {/* Integrated Quick-Play Demo Footer */}
-            <div className="mt-auto flex flex-col items-center justify-between gap-3 border-t-2 border-dashed border-[#0F3554]/12 bg-[#FFF8EA]/80 px-5 py-4 sm:flex-row sm:px-6">
-              <div className="text-center sm:text-left">
-                <p className="font-display text-sm font-bold text-[#0F3554]">
-                  Quer testar em 10 segundos?
-                </p>
-                <p className="text-xs font-semibold text-[#1D4E78]/80">
-                  Jogue solo contra bots sem criar sala.
-                </p>
+            {/* Integrated Quick-Play Offline Modes Footer (Passa o Celular + Modo Demo) */}
+            <div className="mt-auto border-t-2 border-dashed border-[#0F3554]/12 bg-[#FFF8EA]/80 px-5 py-3.5 sm:px-6">
+              <p className="mb-2 text-center text-[11px] font-extrabold tracking-wider text-[#1D4E78] uppercase sm:text-left">
+                Jogar sem sala online
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => onCreatePassAndPlay(buildProfile('Jogador 1'))}
+                  className="btn-party-white inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 font-display text-xs font-bold"
+                >
+                  <HugeiconsIcon
+                    icon={UserGroupIcon}
+                    size={15}
+                    strokeWidth={2.4}
+                  />
+                  Passa o Celular
+                </button>
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => onCreateRoom(buildProfile('Você'), true)}
+                  className="btn-party-lime inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 font-display text-xs font-bold"
+                >
+                  <HugeiconsIcon
+                    icon={SparklesIcon}
+                    size={15}
+                    strokeWidth={2.4}
+                  />
+                  Modo Demo
+                </button>
               </div>
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() => onCreateRoom(name.trim() || 'Você', true)}
-                className="btn-party-lime inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-2xl px-4 font-display text-sm font-bold"
-              >
-                <HugeiconsIcon
-                  icon={SparklesIcon}
-                  size={16}
-                  strokeWidth={2.4}
-                />
-                Modo Demo
-              </button>
             </div>
           </motion.section>
         </div>
@@ -512,47 +634,119 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 Regras em 30 segundos
               </p>
 
-              <ol className="mt-4 space-y-3 text-sm font-semibold text-[#0F3554]/90">
-                <li className="flex gap-3">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border-2 border-[#0F3554] bg-[#F06EAA] font-display text-xs font-bold text-white">
-                    1º
-                  </span>
-                  <span>
-                    A cada rodada, um jogador é o <strong>Ranqueador</strong> e
-                    5 cartas de temas aparecem na mesa.
-                  </span>
-                </li>
-                <li className="flex gap-3">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border-2 border-[#0F3554] bg-[#B8D959] font-display text-xs font-bold text-[#0F3554]">
-                    2º
-                  </span>
-                  <span>
-                    Em segredo, o Ranqueador ordena os 5 temas do{' '}
-                    <strong>1º lugar (que mais ama)</strong> ao{' '}
-                    <strong>5º lugar (que mais odeia)</strong>.
-                  </span>
-                </li>
-                <li className="flex gap-3">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border-2 border-[#0F3554] bg-[#5EC4E8] font-display text-xs font-bold text-[#0F3554]">
-                    3º
-                  </span>
-                  <span>
-                    Os outros jogadores debatem (na call ou ao vivo) e tentam
-                    adivinhar a ordem exata — <strong>juntos</strong> no modo
-                    Cooperativo ou <strong>cada um por si</strong> no
-                    Competitivo.
-                  </span>
-                </li>
-                <li className="flex gap-3">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border-2 border-[#0F3554] bg-[#FACB3D] font-display text-xs font-bold text-[#0F3554]">
-                    4º
-                  </span>
-                  <span>
-                    Na revelação, cada posição certa soma pontos e gera boas
-                    risadas descobrindo os gostos da galera.
-                  </span>
-                </li>
-              </ol>
+              {/* Rules Mode Switcher: Online vs Passa o Celular */}
+              <div className="mt-4 grid grid-cols-2 gap-1.5 rounded-2xl border-2 border-[#0F3554]/12 bg-[#FCE4EC]/55 p-1">
+                <button
+                  type="button"
+                  onClick={() => setRulesTab('online')}
+                  className={`press-tactile cursor-pointer rounded-xl py-2 font-display text-xs font-bold ${
+                    rulesTab === 'online'
+                      ? 'border-2 border-[#0F3554] bg-[#F06EAA] text-white shadow-[0_2px_0_#0F3554]'
+                      : 'text-[#0F3554]/70 hover:text-[#0F3554]'
+                  }`}
+                >
+                  Modo Online
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRulesTab('pass')}
+                  className={`press-tactile cursor-pointer rounded-xl py-2 font-display text-xs font-bold ${
+                    rulesTab === 'pass'
+                      ? 'border-2 border-[#0F3554] bg-[#FACB3D] text-[#0F3554] shadow-[0_2px_0_#0F3554]'
+                      : 'text-[#0F3554]/70 hover:text-[#0F3554]'
+                  }`}
+                >
+                  Passa o Celular
+                </button>
+              </div>
+
+              {rulesTab === 'online' ? (
+                <ol className="mt-4 space-y-3 text-sm font-semibold text-[#0F3554]/90">
+                  <li className="flex gap-3">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border-2 border-[#0F3554] bg-[#F06EAA] font-display text-xs font-bold text-white">
+                      1º
+                    </span>
+                    <span>
+                      Crie uma sala, mande o link (ou QR Code) para a galera na
+                      call e escolha os baralhos e o modo de jogo.
+                    </span>
+                  </li>
+                  <li className="flex gap-3">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border-2 border-[#0F3554] bg-[#B8D959] font-display text-xs font-bold text-[#0F3554]">
+                      2º
+                    </span>
+                    <span>
+                      Em segredo, o <strong>Ranqueador</strong> da rodada ordena
+                      5 temas do <strong>1º (mais ama)</strong> ao{' '}
+                      <strong>5º (mais odeia)</strong>. Se estiver
+                      compartilhando tela, ative o{' '}
+                      <strong>Modo Streamer</strong> e digite as letras{' '}
+                      <strong>A–E</strong> no teclado sem mostrar!
+                    </span>
+                  </li>
+                  <li className="flex gap-3">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border-2 border-[#0F3554] bg-[#5EC4E8] font-display text-xs font-bold text-[#0F3554]">
+                      3º
+                    </span>
+                    <span>
+                      Os outros jogadores debatem e tentam adivinhar a ordem
+                      exata — <strong>juntos</strong> no Cooperativo ou{' '}
+                      <strong>cada um por si</strong> no Competitivo.
+                    </span>
+                  </li>
+                  <li className="flex gap-3">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border-2 border-[#0F3554] bg-[#FACB3D] font-display text-xs font-bold text-[#0F3554]">
+                      4º
+                    </span>
+                    <span>
+                      Na revelação (5º ao 1º), cada posição certa soma pontos e
+                      no final vocês podem baixar o{' '}
+                      <strong>Card do Pódio</strong>.
+                    </span>
+                  </li>
+                </ol>
+              ) : (
+                <ol className="mt-4 space-y-3 text-sm font-semibold text-[#0F3554]/90">
+                  <li className="flex gap-3">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border-2 border-[#0F3554] bg-[#F06EAA] font-display text-xs font-bold text-white">
+                      1º
+                    </span>
+                    <span>
+                      Perfeito para jogar <strong>presencialmente</strong> com{' '}
+                      <strong>1 único celular</strong> passando de mão em mão —
+                      sem precisar de internet nem criar sala.
+                    </span>
+                  </li>
+                  <li className="flex gap-3">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border-2 border-[#0F3554] bg-[#B8D959] font-display text-xs font-bold text-[#0F3554]">
+                      2º
+                    </span>
+                    <span>
+                      Adicione o nome de todo mundo no lobby e escolha os
+                      baralhos (inclusive cartas personalizadas da galera!).
+                    </span>
+                  </li>
+                  <li className="flex gap-3">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border-2 border-[#0F3554] bg-[#5EC4E8] font-display text-xs font-bold text-[#0F3554]">
+                      3º
+                    </span>
+                    <span>
+                      A tela de privacidade avisa para entregar o aparelho ao{' '}
+                      <strong>Ranqueador</strong>. Ele ordena em segredo e trava
+                      o ranking.
+                    </span>
+                  </li>
+                  <li className="flex gap-3">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border-2 border-[#0F3554] bg-[#FACB3D] font-display text-xs font-bold text-[#0F3554]">
+                      4º
+                    </span>
+                    <span>
+                      Depois o celular volta para a mesa: todos debatem ao vivo,
+                      montam juntos o palpite e revelam do 5º ao 1º!
+                    </span>
+                  </li>
+                </ol>
+              )}
 
               <button
                 type="button"
