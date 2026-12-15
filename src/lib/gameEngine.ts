@@ -1,5 +1,5 @@
 import { ALL_THEME_CARDS } from '@/data/decks';
-import type { DeckId, ThemeCard } from '@/types/game';
+import type { DeckId, RoomState, ThemeCard } from '@/types/game';
 
 export const AVATAR_COLORS = [
   '#F06EAA', // 1º Rosa
@@ -33,11 +33,37 @@ export function shuffleArray<T>(items: T[]): T[] {
   return copy;
 }
 
+function buildCustomThemeCards(customCards: string[] = []): ThemeCard[] {
+  return customCards
+    .map((text) => text.trim())
+    .filter(Boolean)
+    .map((text, idx) => ({
+      id: `custom-${idx + 1}-${text.slice(0, 12).toLowerCase().replace(/\s+/g, '-')}`,
+      deck: 'custom' as const,
+      text,
+      tone: idx % 2 === 0 ? ('warm' as const) : ('cool' as const),
+      isCustom: true,
+    }));
+}
+
+function buildCardPool(
+  selectedDecks: DeckId[],
+  customCards: string[] = [],
+): ThemeCard[] {
+  const basePool = ALL_THEME_CARDS.filter((c) =>
+    selectedDecks.includes(c.deck as DeckId),
+  );
+  const customPool = buildCustomThemeCards(customCards);
+  const merged = [...basePool, ...customPool];
+  return merged.length >= 5 ? merged : ALL_THEME_CARDS.slice(0, 20);
+}
+
 export function drawFiveCards(
   selectedDecks: DeckId[],
   usedCardIds: string[],
+  customCards: string[] = [],
 ): { cards: ThemeCard[]; resetUsed: boolean } {
-  const pool = ALL_THEME_CARDS.filter((c) => selectedDecks.includes(c.deck));
+  const pool = buildCardPool(selectedDecks, customCards);
   const usedSet = new Set(usedCardIds);
   const available = pool.filter((c) => !usedSet.has(c.id));
 
@@ -49,6 +75,23 @@ export function drawFiveCards(
   // Se acabaram as cartas inéditas, embaralha o baralho inteiro novamente
   const picked = shuffleArray(pool).slice(0, 5);
   return { cards: picked, resetUsed: true };
+}
+
+export function drawReplacementCard(
+  selectedDecks: DeckId[],
+  usedCardIds: string[],
+  currentCardIds: string[],
+  customCards: string[] = [],
+): ThemeCard | null {
+  const pool = buildCardPool(selectedDecks, customCards);
+  const blocked = new Set([...usedCardIds, ...currentCardIds]);
+  const fresh = pool.filter((c) => !blocked.has(c.id));
+  if (fresh.length > 0) {
+    return shuffleArray(fresh)[0];
+  }
+  const currentSet = new Set(currentCardIds);
+  const fallback = pool.filter((c) => !currentSet.has(c.id));
+  return fallback.length > 0 ? shuffleArray(fallback)[0] : null;
 }
 
 export function countExactMatches(
@@ -133,4 +176,151 @@ export function getAffinityBadge(percentage: number): AffinityBadge {
     accent: '#2486AB',
     softBg: '#DFF5FD',
   };
+}
+
+export interface MatchAward {
+  id: string;
+  label: string;
+  winner: string;
+  detail: string;
+  accent: string;
+  softBg: string;
+}
+
+export function computeMatchAwards(room: RoomState): MatchAward[] {
+  const awards: MatchAward[] = [];
+  if (room.history.length === 0) return awards;
+
+  // 1. Quem mais acertou (Competitivo) ou Melhor Rodada (Cooperativo)
+  if (room.config.scoringMode === 'competitive') {
+    const sorted = [...room.players].sort((a, b) => b.score - a.score);
+    if (sorted[0]) {
+      awards.push({
+        id: 'top-scorer',
+        label: 'Mente Afiada',
+        winner: sorted[0].name,
+        detail: `${sorted[0].score} pts no placar geral`,
+        accent: '#C94483',
+        softBg: '#FDE3F0',
+      });
+    }
+  } else {
+    const bestRound = [...room.history].sort((a, b) => b.hits - a.hits)[0];
+    if (bestRound) {
+      awards.push({
+        id: 'best-round',
+        label: 'Melhor Sintonia',
+        winner: `Rodada #${bestRound.roundNumber} (${bestRound.rankerName})`,
+        detail: `${bestRound.hits}/5 posições exatas`,
+        accent: '#6E8F18',
+        softBg: '#F0F9D4',
+      });
+    }
+  }
+
+  // 2. Mais Imprevisível (Ranqueador com menos acertos médios da mesa)
+  const rankerStats = new Map<
+    string,
+    { name: string; totalHits: number; count: number }
+  >();
+  for (const entry of room.history) {
+    const current = rankerStats.get(entry.rankerId) ?? {
+      name: entry.rankerName,
+      totalHits: 0,
+      count: 0,
+    };
+    current.totalHits += entry.hits;
+    current.count += 1;
+    rankerStats.set(entry.rankerId, current);
+  }
+  const unpredictable = [...rankerStats.values()].sort(
+    (a, b) => a.totalHits / a.count - b.totalHits / b.count,
+  )[0];
+  if (unpredictable) {
+    const avg = (unpredictable.totalHits / unpredictable.count).toFixed(1);
+    awards.push({
+      id: 'unpredictable',
+      label: 'Mais Imprevisível',
+      winner: unpredictable.name,
+      detail: `Média de ${avg}/5 acertos da mesa`,
+      accent: '#C9641B',
+      softBg: '#FEE9D9',
+    });
+  }
+
+  // 3. Sintonia Máxima (dupla com mais acertos no competitivo) ou Maior Surpresa da Noite
+  if (room.config.scoringMode === 'competitive') {
+    const pairHits = new Map<
+      string,
+      { guesser: string; ranker: string; hits: number }
+    >();
+    const playerNameMap = new Map(room.players.map((p) => [p.id, p.name]));
+
+    for (const entry of room.history) {
+      if (!entry.playerHits) continue;
+      for (const [guesserId, hits] of Object.entries(entry.playerHits)) {
+        const key = `${guesserId}->${entry.rankerId}`;
+        const prev = pairHits.get(key) ?? {
+          guesser: playerNameMap.get(guesserId) ?? 'Jogador',
+          ranker: entry.rankerName,
+          hits: 0,
+        };
+        prev.hits += hits;
+        pairHits.set(key, prev);
+      }
+    }
+
+    const bestPair = [...pairHits.values()].sort((a, b) => b.hits - a.hits)[0];
+    if (bestPair && bestPair.hits > 0) {
+      awards.push({
+        id: 'max-synergy',
+        label: 'Sintonia Máxima',
+        winner: `${bestPair.guesser} + ${bestPair.ranker}`,
+        detail: `${bestPair.hits} acertos lendo a mente`,
+        accent: '#2486AB',
+        softBg: '#DFF5FD',
+      });
+    }
+  }
+
+  // Maior Surpresa da Noite (se ainda não fechou 3 prêmios)
+  if (awards.length < 3) {
+    let biggestTwist: {
+      cardText: string;
+      rankerName: string;
+      distance: number;
+      actualPos: number;
+    } | null = null;
+
+    for (const entry of room.history) {
+      const cardMap = new Map(entry.cards.map((c) => [c.id, c.text]));
+      for (let i = 0; i < entry.secretOrder.length; i++) {
+        const cardId = entry.secretOrder[i];
+        const guessedIdx = entry.groupGuess.indexOf(cardId);
+        if (guessedIdx === -1) continue;
+        const distance = Math.abs(i - guessedIdx);
+        if (!biggestTwist || distance > biggestTwist.distance) {
+          biggestTwist = {
+            cardText: cardMap.get(cardId) ?? '',
+            rankerName: entry.rankerName,
+            distance,
+            actualPos: i + 1,
+          };
+        }
+      }
+    }
+
+    if (biggestTwist && biggestTwist.distance > 0 && biggestTwist.cardText) {
+      awards.push({
+        id: 'biggest-twist',
+        label: 'Maior Surpresa',
+        winner: `“${biggestTwist.cardText}”`,
+        detail: `Ficou em ${biggestTwist.actualPos}º no ranking de ${biggestTwist.rankerName}`,
+        accent: '#B88700',
+        softBg: '#FEF5D1',
+      });
+    }
+  }
+
+  return awards.slice(0, 3);
 }

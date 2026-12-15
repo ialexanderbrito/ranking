@@ -1,4 +1,11 @@
-export type DeckId = 'classico' | 'quebra_gelo' | 'polemico';
+export type DeckId =
+  | 'classico'
+  | 'quebra_gelo'
+  | 'polemico'
+  | 'cultura_pop'
+  | 'comidas_roles'
+  | 'nostalgia'
+  | 'picante';
 
 export type ScoringMode = 'coop' | 'competitive';
 
@@ -7,9 +14,16 @@ export type GamePhase =
 
 export interface ThemeCard {
   id: string;
-  deck: DeckId;
+  deck: DeckId | 'custom';
   text: string;
   tone: 'cool' | 'warm';
+  isCustom?: boolean;
+}
+
+export interface PlayerProfile {
+  name: string;
+  avatarColor?: string;
+  avatarEmoji?: string;
 }
 
 export interface Player {
@@ -19,13 +33,15 @@ export interface Player {
   isHost: boolean;
   isBot?: boolean;
   avatarColor: string;
+  avatarEmoji?: string;
   joinedAt: number;
 }
 
 export interface RoomConfig {
   decks: DeckId[];
+  customCards?: string[];
   scoringMode: ScoringMode;
-  maxRounds: number; // 0 = 1 rodada por jogador, ou 4 | 6 | 8 | 10
+  maxRounds: number; // 0 = 1 rodada por jogador, ou 4 | 6 | 8 | 10 | custom
   timerSeconds: number; // 0 = sem timer, 60 | 90 | 120
 }
 
@@ -43,6 +59,8 @@ export interface RoundState {
   groupGuess: string[]; // Shared consensus order in coop mode
   guesses: Record<string, PlayerGuess>; // Individual guesses in competitive mode
   revealedPositions: number[]; // Positions 0..4 revealed so far
+  mulliganUsed?: boolean;
+  guessingStartedAt?: number;
   scored: boolean;
   roundHits: number;
   startedAt: number;
@@ -55,6 +73,7 @@ export interface RoundHistoryEntry {
   cards: ThemeCard[];
   secretOrder: string[];
   groupGuess: string[];
+  playerHits?: Record<string, number>;
   hits: number;
   maxHits: number;
 }
@@ -62,6 +81,7 @@ export interface RoundHistoryEntry {
 export interface RoomState {
   code: string;
   password?: string;
+  isPassAndPlay?: boolean;
   phase: GamePhase;
   hostId: string;
   config: RoomConfig;
