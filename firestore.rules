@@ -1,13 +1,75 @@
 rules_version = '2';
 
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structures:
+//
+// Collection: rooms
+// Document ID: {roomCode} matching ^[A-Z0-9]{4,6}$
+// Note: Directory listing (`list`) is disabled; clients must know the exact
+//       roomCode to `get` the room document (including client-side check of
+//       the optional room `password`). No user PII is stored in room docs.
+// Fields:
+//   - code: string (required, immutable, matches roomCode) - 4..6 char room code
+//   - password: string (optional, <= 32 chars) - room join password
+//   - phase: string (required, enum: 'lobby'|'ranking'|'guessing'|'revealing'|'finished')
+//   - hostId: string (required, 1..128 chars) - Firebase Auth UID of current host
+//   - config: map (required, RoomConfig)
+//       - decks: list<string> (required, <= 7 items, valid DeckId enum values)
+//       - customCards: list<string> (optional, <= 25 non-empty strings, total <= 2500 chars)
+//       - scoringMode: string (required, enum: 'coop'|'competitive')
+//       - maxRounds: int (required, 0..50)
+//       - timerSeconds: int (required, 0..300)
+//   - players: list<Player> (required, 1..10 items)
+//       - id: string (required, 1..128 chars)
+//       - name: string (required, 1..30 chars)
+//       - score: int (required, 0..10000)
+//       - isHost: bool (required)
+//       - isBot: bool (optional)
+//       - avatarColor: string (required, 1..32 chars)
+//       - avatarEmoji: string (optional, <= 16 chars)
+//       - joinedAt: int (required, > 0, epoch ms)
+//   - usedCardIds: list<string> (required, <= 500 items, valid card IDs 1..64 chars)
+//   - teamScore: int (required, 0..500)
+//   - teamMaxScore: int (required, 0..500)
+//   - currentRound: map | null (required, RoundState or null)
+//       - number: int (required, 1..100)
+//       - rankerId: string (required, 1..128 chars)
+//       - cards: list<ThemeCard> (required, 5 items: id, deck, text, tone, optional isCustom)
+//       - secretOrder: list<string> (required, 0 items or 5 permutation card IDs)
+//       - groupGuess: list<string> (required, 5 permutation card IDs)
+//       - guesses: map<uid, PlayerGuess> (required, <= 10 entries: playerId, order, submittedAt)
+//       - revealedPositions: list<int> (required, <= 5 items in 0..4)
+//       - mulliganUsed: bool (optional)
+//       - guessingStartedAt: int (optional, > 0, epoch ms)
+//       - scored: bool (required)
+//       - roundHits: int (required, 0..5)
+//       - startedAt: int (required, > 0, epoch ms)
+//   - history: list<RoundHistoryEntry> (required, <= 100 items)
+//   - createdAt: int (required, immutable, > 0, epoch ms)
+//   - updatedAt: int (required, > 0, epoch ms)
+//
+// ===============================================================
+
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
     function isAuthenticated() {
       return request.auth != null;
     }
 
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
     function isHost() {
-      return isAuthenticated() && resource.data.hostId == request.auth.uid;
+      return isOwner(resource.data.hostId);
     }
 
     function isRanker() {
@@ -26,10 +88,6 @@ service cloud.firestore {
              request.resource.data.hostId == resource.data.hostId;
     }
 
-    function hasRequiredFields(data, fields) {
-      return data.keys().hasAll(fields);
-    }
-
     function hasOnlyAllowedFields(data, fields) {
       return data.keys().hasOnly(fields);
     }
@@ -46,97 +104,6 @@ service cloud.firestore {
       return phase in ['lobby', 'ranking', 'guessing', 'revealing', 'finished'];
     }
 
-    function isValidDeck(deck) {
-      return deck in [
-        'classico',
-        'quebra_gelo',
-        'polemico',
-        'cultura_pop',
-        'comidas_roles',
-        'nostalgia',
-        'picante'
-      ];
-    }
-
-    function isValidDecks(decks) {
-      return decks is list &&
-             decks.size() <= 7 &&
-             (decks.size() < 1 || isValidDeck(decks[0])) &&
-             (decks.size() < 2 || isValidDeck(decks[1])) &&
-             (decks.size() < 3 || isValidDeck(decks[2])) &&
-             (decks.size() < 4 || isValidDeck(decks[3])) &&
-             (decks.size() < 5 || isValidDeck(decks[4])) &&
-             (decks.size() < 6 || isValidDeck(decks[5])) &&
-             (decks.size() < 7 || isValidDeck(decks[6]));
-    }
-
-    function isValidCustomCardText(text) {
-      return text is string && text.size() >= 1 && text.size() <= 200;
-    }
-
-    function isValidCustomCards(cards) {
-      return cards is list &&
-             cards.size() <= 25 &&
-             (
-               cards.size() == 0 ||
-               (
-                 (cards.size() < 1 || isValidCustomCardText(cards[0])) &&
-                 (cards.size() < 2 || isValidCustomCardText(cards[1])) &&
-                 (cards.size() < 3 || isValidCustomCardText(cards[2])) &&
-                 (cards.size() < 4 || isValidCustomCardText(cards[3])) &&
-                 (cards.size() < 5 || isValidCustomCardText(cards[4])) &&
-                 (cards.size() < 6 || isValidCustomCardText(cards[5])) &&
-                 (cards.size() < 7 || isValidCustomCardText(cards[6])) &&
-                 (cards.size() < 8 || isValidCustomCardText(cards[7])) &&
-                 (cards.size() < 9 || isValidCustomCardText(cards[8])) &&
-                 (cards.size() < 10 || isValidCustomCardText(cards[9])) &&
-                 (cards.size() < 11 || isValidCustomCardText(cards[10])) &&
-                 (cards.size() < 12 || isValidCustomCardText(cards[11])) &&
-                 (cards.size() < 13 || isValidCustomCardText(cards[12])) &&
-                 (cards.size() < 14 || isValidCustomCardText(cards[13])) &&
-                 (cards.size() < 15 || isValidCustomCardText(cards[14])) &&
-                 (cards.size() < 16 || isValidCustomCardText(cards[15])) &&
-                 (cards.size() < 17 || isValidCustomCardText(cards[16])) &&
-                 (cards.size() < 18 || isValidCustomCardText(cards[17])) &&
-                 (cards.size() < 19 || isValidCustomCardText(cards[18])) &&
-                 (cards.size() < 20 || isValidCustomCardText(cards[19])) &&
-                 (cards.size() < 21 || isValidCustomCardText(cards[20])) &&
-                 (cards.size() < 22 || isValidCustomCardText(cards[21])) &&
-                 (cards.size() < 23 || isValidCustomCardText(cards[22])) &&
-                 (cards.size() < 24 || isValidCustomCardText(cards[23])) &&
-                 (cards.size() < 25 || isValidCustomCardText(cards[24]))
-               )
-             );
-    }
-
-    function isValidCardId(id) {
-      return id is string && id.size() >= 1 && id.size() <= 64;
-    }
-
-    function isValidCardIdList(ids) {
-      return ids is list &&
-             ids.size() == 5 &&
-             isValidCardId(ids[0]) &&
-             isValidCardId(ids[1]) &&
-             isValidCardId(ids[2]) &&
-             isValidCardId(ids[3]) &&
-             isValidCardId(ids[4]);
-    }
-
-    function isValidPosition(pos) {
-      return pos is int && pos >= 0 && pos <= 4;
-    }
-
-    function isValidRevealedPositions(positions) {
-      return positions is list &&
-             positions.size() <= 5 &&
-             (positions.size() < 1 || isValidPosition(positions[0])) &&
-             (positions.size() < 2 || isValidPosition(positions[1])) &&
-             (positions.size() < 3 || isValidPosition(positions[2])) &&
-             (positions.size() < 4 || isValidPosition(positions[3])) &&
-             (positions.size() < 5 || isValidPosition(positions[4]));
-    }
-
     function isPlayerInList(players, uid) {
       return (players.size() > 0 && players[0].id == uid) ||
              (players.size() > 1 && players[1].id == uid) ||
@@ -151,7 +118,7 @@ service cloud.firestore {
     }
 
     function isNonBotPlayer(player, uid) {
-      return player.id == uid && (!('isBot' in player) || player.isBot == false);
+      return player.id == uid && player.get('isBot', false) == false;
     }
 
     function isNonBotPlayerInList(players, uid) {
@@ -170,8 +137,9 @@ service cloud.firestore {
     function isRemovingPlayerAt(prevPlayers, nextPlayers, idx, uid) {
       return prevPlayers.size() > idx &&
              prevPlayers[idx].id == uid &&
-             prevPlayers[0:idx] == nextPlayers[0:idx] &&
-             prevPlayers[idx + 1:prevPlayers.size()] == nextPlayers[idx:nextPlayers.size()];
+             (idx == 0 || prevPlayers[0:idx] == nextPlayers[0:idx]) &&
+             (idx + 1 == prevPlayers.size() ||
+               prevPlayers[idx + 1:prevPlayers.size()] == nextPlayers[idx:nextPlayers.size()]);
     }
 
     function isSamePlayerExceptAvatar(prev, next, uid) {
@@ -185,64 +153,158 @@ service cloud.firestore {
              (!('isBot' in prev) || next.isBot == prev.isBot);
     }
 
-    function isUpdatingPlayerAvatarAt(prevPlayers, nextPlayers, idx, uid) {
-      return prevPlayers.size() > idx &&
-             isSamePlayerExceptAvatar(prevPlayers[idx], nextPlayers[idx], uid) &&
-             prevPlayers[0:idx] == nextPlayers[0:idx] &&
-             prevPlayers[idx + 1:prevPlayers.size()] == nextPlayers[idx + 1:nextPlayers.size()];
+    // ===============================================================
+    // Domain Validators (Used across both create and update)
+    // ===============================================================
+
+    function isValidDecks(decks) {
+      return decks is list &&
+             decks.size() <= 7 &&
+             decks.hasOnly([
+               'classico',
+               'quebra_gelo',
+               'polemico',
+               'cultura_pop',
+               'comidas_roles',
+               'nostalgia',
+               'picante'
+             ]);
+    }
+
+    function isValidCustomCards(cards) {
+      return cards is list &&
+             cards.size() <= 25 &&
+             !('' in cards) &&
+             cards.join('').size() <= 2500;
     }
 
     function isValidConfig(config) {
       return config is map &&
-             hasRequiredFields(config, ['decks', 'scoringMode', 'maxRounds', 'timerSeconds']) &&
-             hasOnlyAllowedFields(config, ['decks', 'customCards', 'scoringMode', 'maxRounds', 'timerSeconds']) &&
+             hasOnlyAllowedFields(config, [
+               'decks', 'customCards', 'scoringMode', 'maxRounds', 'timerSeconds'
+             ]) &&
              isValidDecks(config.decks) &&
              (!('customCards' in config) || isValidCustomCards(config.customCards)) &&
-             (config.decks.size() >= 1 || ('customCards' in config && config.customCards is list && config.customCards.size() >= 5)) &&
+             (config.decks.size() >= 1 || ('customCards' in config && config.customCards.size() >= 5)) &&
              config.scoringMode in ['coop', 'competitive'] &&
              config.maxRounds is int && config.maxRounds >= 0 && config.maxRounds <= 50 &&
              config.timerSeconds is int && config.timerSeconds >= 0 && config.timerSeconds <= 300;
     }
 
-    function isValidPlayer(player) {
-      return player is map &&
-             hasRequiredFields(player, ['id', 'name', 'score', 'isHost', 'avatarColor', 'joinedAt']) &&
-             hasOnlyAllowedFields(player, ['id', 'name', 'score', 'isHost', 'isBot', 'avatarColor', 'avatarEmoji', 'joinedAt']) &&
-             player.id is string && player.id.size() >= 1 && player.id.size() <= 128 &&
-             player.name is string && player.name.size() >= 1 && player.name.size() <= 30 &&
-             player.score is int && player.score >= 0 && player.score <= 10000 &&
-             player.isHost is bool &&
-             (!('isBot' in player) || player.isBot is bool) &&
-             player.avatarColor is string && player.avatarColor.size() >= 1 && player.avatarColor.size() <= 32 &&
-             (!('avatarEmoji' in player) || (player.avatarEmoji is string && player.avatarEmoji.size() <= 16)) &&
-             player.joinedAt is int && player.joinedAt > 0;
+    function isValidPlayer(p) {
+      let emoji = p.get('avatarEmoji', '');
+      return p is map &&
+             p.keys().hasOnly([
+               'id', 'name', 'score', 'isHost', 'isBot', 'avatarColor', 'avatarEmoji', 'joinedAt'
+             ]) &&
+             p.id is string && p.id != '' && p.id.size() <= 128 &&
+             p.name is string && p.name != '' && p.name.size() <= 30 &&
+             p.score is int && p.score >= 0 && p.score <= 10000 &&
+             p.isHost is bool &&
+             p.get('isBot', false) is bool &&
+             p.avatarColor is string && p.avatarColor != '' && p.avatarColor.size() <= 32 &&
+             emoji is string && emoji.size() <= 16 &&
+             p.joinedAt is int && p.joinedAt > 0;
     }
 
-    function isValidPlayerList(players) {
-      return players is list &&
-             players.size() >= 1 &&
-             players.size() <= 10 &&
-             isValidPlayer(players[0]) &&
-             (players.size() < 2 || isValidPlayer(players[1])) &&
-             (players.size() < 3 || isValidPlayer(players[2])) &&
-             (players.size() < 4 || isValidPlayer(players[3])) &&
-             (players.size() < 5 || isValidPlayer(players[4])) &&
-             (players.size() < 6 || isValidPlayer(players[5])) &&
-             (players.size() < 7 || isValidPlayer(players[6])) &&
-             (players.size() < 8 || isValidPlayer(players[7])) &&
-             (players.size() < 9 || isValidPlayer(players[8])) &&
-             (players.size() < 10 || isValidPlayer(players[9]));
+    function isUpdatingPlayerAvatarAt(prevPlayers, nextPlayers, idx, uid) {
+      return prevPlayers.size() > idx &&
+             isSamePlayerExceptAvatar(prevPlayers[idx], nextPlayers[idx], uid) &&
+             isValidPlayer(nextPlayers[idx]) &&
+             (idx == 0 || prevPlayers[0:idx] == nextPlayers[0:idx]) &&
+             (idx + 1 == prevPlayers.size() ||
+               prevPlayers[idx + 1:prevPlayers.size()] == nextPlayers[idx + 1:nextPlayers.size()]);
+    }
+
+    // Fast-path `==` / `hasOnly` + map-diff checks to stay well under 1,000 CEL expressions
+    function isScoreOnlyPlayerUpdate(nextP, prevP) {
+      return nextP == prevP ||
+             (
+               nextP is map &&
+               nextP.diff(prevP).affectedKeys().hasOnly(['score']) &&
+               nextP.score is int &&
+               nextP.score >= 0 &&
+               nextP.score <= 10000
+             );
+    }
+
+    function isScoreOnlyPlayerAtIndex(nextPlayers, prevPlayers, count, idx) {
+      return count <= idx ||
+             isScoreOnlyPlayerUpdate(nextPlayers[idx], prevPlayers[idx]);
+    }
+
+    function isScoreOnlyPlayerListUpdate(nextPlayers, prevPlayers) {
+      let count = nextPlayers.size();
+      return count == prevPlayers.size() &&
+             isScoreOnlyPlayerAtIndex(nextPlayers, prevPlayers, count, 0) &&
+             isScoreOnlyPlayerAtIndex(nextPlayers, prevPlayers, count, 1) &&
+             isScoreOnlyPlayerAtIndex(nextPlayers, prevPlayers, count, 2) &&
+             isScoreOnlyPlayerAtIndex(nextPlayers, prevPlayers, count, 3) &&
+             isScoreOnlyPlayerAtIndex(nextPlayers, prevPlayers, count, 4) &&
+             isScoreOnlyPlayerAtIndex(nextPlayers, prevPlayers, count, 5) &&
+             isScoreOnlyPlayerAtIndex(nextPlayers, prevPlayers, count, 6) &&
+             isScoreOnlyPlayerAtIndex(nextPlayers, prevPlayers, count, 7) &&
+             isScoreOnlyPlayerAtIndex(nextPlayers, prevPlayers, count, 8) &&
+             isScoreOnlyPlayerAtIndex(nextPlayers, prevPlayers, count, 9);
+    }
+
+    function isFastHostPlayerDiff(nextP, prevP) {
+      return nextP == prevP ||
+             (
+               nextP is map &&
+               nextP.diff(prevP).affectedKeys().hasOnly(['score', 'isHost']) &&
+               nextP.score is int &&
+               nextP.score >= 0 &&
+               nextP.score <= 10000 &&
+               nextP.isHost is bool
+             );
+    }
+
+    function isValidHostPlayerSlot(nextP, prevPlayers, nextSize, prevSize, idx) {
+      return (prevSize > idx && isFastHostPlayerDiff(nextP, prevPlayers[idx])) ||
+             (nextSize < prevSize && prevSize > idx + 1 && isFastHostPlayerDiff(nextP, prevPlayers[idx + 1])) ||
+             isValidPlayer(nextP);
+    }
+
+    function isValidHostPlayerAtIndex(nextPlayers, prevPlayers, nextSize, prevSize, idx) {
+      return nextSize <= idx ||
+             isValidHostPlayerSlot(nextPlayers[idx], prevPlayers, nextSize, prevSize, idx);
+    }
+
+    function isValidHostPlayerListOnUpdate(nextPlayers, prevPlayers) {
+      let nextSize = nextPlayers.size();
+      let prevSize = prevPlayers.size();
+      return nextPlayers.hasOnly(prevPlayers) || (
+               isValidHostPlayerAtIndex(nextPlayers, prevPlayers, nextSize, prevSize, 0) &&
+               isValidHostPlayerAtIndex(nextPlayers, prevPlayers, nextSize, prevSize, 1) &&
+               isValidHostPlayerAtIndex(nextPlayers, prevPlayers, nextSize, prevSize, 2) &&
+               isValidHostPlayerAtIndex(nextPlayers, prevPlayers, nextSize, prevSize, 3) &&
+               isValidHostPlayerAtIndex(nextPlayers, prevPlayers, nextSize, prevSize, 4) &&
+               isValidHostPlayerAtIndex(nextPlayers, prevPlayers, nextSize, prevSize, 5) &&
+               isValidHostPlayerAtIndex(nextPlayers, prevPlayers, nextSize, prevSize, 6) &&
+               isValidHostPlayerAtIndex(nextPlayers, prevPlayers, nextSize, prevSize, 7) &&
+               isValidHostPlayerAtIndex(nextPlayers, prevPlayers, nextSize, prevSize, 8) &&
+               isValidHostPlayerAtIndex(nextPlayers, prevPlayers, nextSize, prevSize, 9)
+             );
     }
 
     function isValidThemeCard(card) {
       return card is map &&
-             hasRequiredFields(card, ['id', 'deck', 'text', 'tone']) &&
-             hasOnlyAllowedFields(card, ['id', 'deck', 'text', 'tone', 'isCustom']) &&
-             isValidCardId(card.id) &&
-             (isValidDeck(card.deck) || card.deck == 'custom') &&
-             card.text is string && card.text.size() >= 1 && card.text.size() <= 200 &&
+             card.keys().hasOnly(['id', 'deck', 'text', 'tone', 'isCustom']) &&
+             card.id is string && card.id != '' && card.id.size() <= 64 &&
+             card.deck in [
+               'classico',
+               'quebra_gelo',
+               'polemico',
+               'cultura_pop',
+               'comidas_roles',
+               'nostalgia',
+               'picante',
+               'custom'
+             ] &&
+             card.text is string && card.text != '' && card.text.size() <= 200 &&
              card.tone in ['cool', 'warm'] &&
-             (!('isCustom' in card) || card.isCustom is bool);
+             card.get('isCustom', false) is bool;
     }
 
     function isValidCardList(cards) {
@@ -255,62 +317,220 @@ service cloud.firestore {
              isValidThemeCard(cards[4]);
     }
 
-    function isValidRound(round) {
-      return round == null || (
-        round is map &&
-        hasRequiredFields(round, [
-          'number', 'rankerId', 'cards', 'secretOrder', 'groupGuess',
-          'guesses', 'revealedPositions', 'scored', 'roundHits', 'startedAt'
-        ]) &&
-        hasOnlyAllowedFields(round, [
-          'number', 'rankerId', 'cards', 'secretOrder', 'groupGuess',
-          'guesses', 'revealedPositions', 'mulliganUsed', 'guessingStartedAt',
-          'scored', 'roundHits', 'startedAt'
-        ]) &&
-        round.number is int && round.number >= 1 && round.number <= 100 &&
-        round.rankerId is string && round.rankerId.size() >= 1 && round.rankerId.size() <= 128 &&
-        isValidCardList(round.cards) &&
-        ((round.secretOrder is list && round.secretOrder.size() == 0) || isValidCardIdList(round.secretOrder)) &&
-        isValidCardIdList(round.groupGuess) &&
-        round.guesses is map && round.guesses.size() <= 10 &&
-        isValidRevealedPositions(round.revealedPositions) &&
-        (!('mulliganUsed' in round) || round.mulliganUsed is bool) &&
-        (!('guessingStartedAt' in round) || (round.guessingStartedAt is int && round.guessingStartedAt > 0)) &&
-        round.scored is bool &&
-        round.roundHits is int && round.roundHits >= 0 && round.roundHits <= 5 &&
-        round.startedAt is int && round.startedAt > 0
-      );
+    function isValidRevealedPositions(positions) {
+      return positions is list &&
+             positions.size() <= 5 &&
+             positions.hasOnly([0, 1, 2, 3, 4]);
     }
 
-    function isValidRoom(data, roomCode) {
-      return hasRequiredFields(data, [
-               'code', 'phase', 'hostId', 'config', 'players',
-               'usedCardIds', 'teamScore', 'teamMaxScore',
-               'currentRound', 'history', 'createdAt', 'updatedAt'
+    function isValidPlayerGuess(guess, uid, cards) {
+      let cardIds = [cards[0].id, cards[1].id, cards[2].id, cards[3].id, cards[4].id];
+      return guess is map &&
+             guess.keys().hasOnly(['playerId', 'order', 'submittedAt']) &&
+             guess.playerId == uid &&
+             guess.order is list &&
+             guess.order.size() == 5 &&
+             guess.order.hasOnly(cardIds) &&
+             guess.order.hasAll(cardIds) &&
+             guess.submittedAt is int &&
+             guess.submittedAt > 0;
+    }
+
+    function isValidRoundOrders(secretOrder, groupGuess, cards) {
+      let cardIds = [cards[0].id, cards[1].id, cards[2].id, cards[3].id, cards[4].id];
+      return groupGuess is list &&
+             groupGuess.size() == 5 &&
+             groupGuess.hasOnly(cardIds) &&
+             groupGuess.hasAll(cardIds) &&
+             secretOrder is list &&
+             (
+               secretOrder.size() == 0 ||
+               (
+                 secretOrder.size() == 5 &&
+                 secretOrder.hasOnly(cardIds) &&
+                 secretOrder.hasAll(cardIds)
+               )
+             );
+    }
+
+    function isValidRoundScalars(round) {
+      let guessingAt = round.get('guessingStartedAt', 1);
+      return round is map &&
+             round.keys().hasOnly([
+               'number', 'rankerId', 'cards', 'secretOrder', 'groupGuess',
+               'guesses', 'revealedPositions', 'mulliganUsed', 'guessingStartedAt',
+               'scored', 'roundHits', 'startedAt'
              ]) &&
-             hasOnlyAllowedFields(data, [
+             round.number is int && round.number >= 1 && round.number <= 100 &&
+             round.rankerId is string && round.rankerId != '' && round.rankerId.size() <= 128 &&
+             round.guesses is map && round.guesses.size() <= 10 &&
+             round.get('mulliganUsed', false) is bool &&
+             guessingAt is int && guessingAt > 0 &&
+             round.scored is bool &&
+             round.roundHits is int && round.roundHits >= 0 && round.roundHits <= 5 &&
+             round.startedAt is int && round.startedAt > 0;
+    }
+
+    function isValidNewRound(round) {
+      return isValidRoundScalars(round) &&
+             isValidCardList(round.cards) &&
+             isValidRoundOrders(round.secretOrder, round.groupGuess, round.cards) &&
+             round.guesses.size() == 0 &&
+             isValidRevealedPositions(round.revealedPositions);
+    }
+
+    function isValidExistingRoundUpdate(round, prevRound) {
+      let rChanged = round.diff(prevRound).affectedKeys();
+      return isValidRoundScalars(round) &&
+             (!('cards' in rChanged) || isValidCardList(round.cards)) &&
+             (
+               !rChanged.hasAny(['cards', 'secretOrder', 'groupGuess']) ||
+               isValidRoundOrders(round.secretOrder, round.groupGuess, round.cards)
+             ) &&
+             (
+               !('guesses' in rChanged) ||
+               round.guesses.size() == 0 ||
+               (
+                 round.guesses.diff(prevRound.guesses).affectedKeys().hasOnly([request.auth.uid]) &&
+                 request.auth.uid in round.guesses &&
+                 isValidPlayerGuess(round.guesses[request.auth.uid], request.auth.uid, round.cards)
+               )
+             ) &&
+             (!('revealedPositions' in rChanged) || isValidRevealedPositions(round.revealedPositions));
+    }
+
+    function isValidRoundOnUpdate(round, prevRound) {
+      return (prevRound == null && isValidNewRound(round)) ||
+             (prevRound != null && isValidExistingRoundUpdate(round, prevRound));
+    }
+
+    function isValidUsedCardIdsWithRound(nextUsed, prevUsed, cards) {
+      let prevSize = prevUsed.size();
+      let nextSize = nextUsed.size();
+      let cardIds = [cards[0].id, cards[1].id, cards[2].id, cards[3].id, cards[4].id];
+      return (nextSize == 5 && nextUsed.hasOnly(cardIds)) ||
+             (
+               nextSize == prevSize + 5 &&
+               (prevSize == 0 || (nextUsed[0] == prevUsed[0] && nextUsed[prevSize - 1] == prevUsed[prevSize - 1])) &&
+               nextUsed[prevSize:nextSize].hasOnly(cardIds)
+             ) ||
+             (
+               nextSize == prevSize + 1 &&
+               (prevSize == 0 || (nextUsed[0] == prevUsed[0] && nextUsed[prevSize - 1] == prevUsed[prevSize - 1])) &&
+               nextUsed[prevSize] in cardIds
+             );
+    }
+
+    function isValidUsedCardIdsOnUpdate(next, prev) {
+      return next.currentRound != null &&
+             isValidUsedCardIdsWithRound(next.usedCardIds, prev.usedCardIds, next.currentRound.cards);
+    }
+
+    function isValidHistoryEntry(entry, round) {
+      return entry is map &&
+             entry.keys().hasOnly([
+               'roundNumber', 'rankerId', 'rankerName', 'cards',
+               'secretOrder', 'groupGuess', 'playerHits', 'hits', 'maxHits'
+             ]) &&
+             entry.roundNumber == round.number &&
+             entry.rankerId == round.rankerId &&
+             entry.rankerName is string && entry.rankerName != '' && entry.rankerName.size() <= 30 &&
+             entry.cards == round.cards &&
+             entry.secretOrder == round.secretOrder &&
+             entry.groupGuess == round.groupGuess &&
+             (!('playerHits' in entry) || (
+               entry.playerHits is map &&
+               entry.playerHits.size() <= 10 &&
+               entry.playerHits.keys().hasOnly(round.guesses.keys()) &&
+               entry.playerHits.values().hasOnly([0, 1, 2, 3, 4, 5])
+             )) &&
+             entry.hits is int && entry.hits >= 0 && entry.hits <= 5 &&
+             entry.maxHits == 5;
+    }
+
+    function isValidHistoryOnUpdate(next, prev) {
+      let prevSize = prev.history.size();
+      let nextSize = next.history.size();
+      return nextSize == 0 ||
+             (
+               next.currentRound != null &&
+               nextSize == prevSize + 1 &&
+               (
+                 prevSize == 0 ||
+                 (
+                   next.history[0].roundNumber == prev.history[0].roundNumber &&
+                   next.history[prevSize - 1].roundNumber == prev.history[prevSize - 1].roundNumber
+                 )
+               ) &&
+               isValidHistoryEntry(next.history[prevSize], next.currentRound)
+             );
+    }
+
+    function isValidRoomEnvelope(data, roomCode) {
+      let pwd = data.get('password', '');
+      return data.keys().hasOnly([
                'code', 'password', 'phase', 'hostId', 'config', 'players',
                'usedCardIds', 'teamScore', 'teamMaxScore',
                'currentRound', 'history', 'createdAt', 'updatedAt'
              ]) &&
              isValidRoomCode(roomCode) &&
              data.code == roomCode &&
-             (!('password' in data) || (data.password is string && data.password.size() <= 32)) &&
+             pwd is string && pwd.size() <= 32 &&
              isValidPhase(data.phase) &&
-             data.hostId is string && data.hostId.size() >= 1 && data.hostId.size() <= 128 &&
-             isValidConfig(data.config) &&
-             isValidPlayerList(data.players) &&
+             data.hostId is string && data.hostId != '' && data.hostId.size() <= 128 &&
+             data.config is map &&
+             data.players is list && data.players.size() >= 1 && data.players.size() <= 10 &&
              data.usedCardIds is list && data.usedCardIds.size() <= 500 &&
              data.teamScore is int && data.teamScore >= 0 && data.teamScore <= 500 &&
              data.teamMaxScore is int && data.teamMaxScore >= 0 && data.teamMaxScore <= 500 &&
-             isValidRound(data.currentRound) &&
+             (data.currentRound == null || data.currentRound is map) &&
              data.history is list && data.history.size() <= 100 &&
              data.createdAt is int && data.createdAt > 0 &&
              data.updatedAt is int && data.updatedAt > 0;
     }
 
+    function isValidRoomOnCreate(data, roomCode) {
+      return isValidRoomEnvelope(data, roomCode) &&
+             isValidConfig(data.config) &&
+             data.hostId == request.auth.uid &&
+             data.phase == 'lobby' &&
+             data.currentRound == null &&
+             data.usedCardIds.size() == 0 &&
+             data.history.size() == 0 &&
+             data.teamScore == 0 &&
+             data.teamMaxScore == 0 &&
+             data.players.size() == 1 &&
+             isValidPlayer(data.players[0]) &&
+             data.players[0].id == request.auth.uid &&
+             data.players[0].isHost == true &&
+             data.players[0].score == 0 &&
+             data.players[0].get('isBot', false) == false;
+    }
+
+    function isValidRoomOnUpdate(next, prev, roomCode) {
+      let changed = next.diff(prev).affectedKeys();
+      return isValidRoomEnvelope(next, roomCode) &&
+             (!('config' in changed) || isValidConfig(next.config)) &&
+             (
+               !('currentRound' in changed) ||
+               next.currentRound == null ||
+               isValidRoundOnUpdate(next.currentRound, prev.currentRound)
+             ) &&
+             (!('usedCardIds' in changed) || isValidUsedCardIdsOnUpdate(next, prev)) &&
+             (!('history' in changed) || isValidHistoryOnUpdate(next, prev));
+    }
+
+    // ===============================================================
+    // Role & Gameplay Transition Authorization
+    // ===============================================================
+
     function isValidHostUpdate() {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
       return isHost() &&
+             (
+               !('players' in changed) ||
+               isValidHostPlayerListOnUpdate(request.resource.data.players, resource.data.players)
+             ) &&
              (
                uidNotModified() ||
                isNonBotPlayerInList(request.resource.data.players, request.resource.data.hostId)
@@ -322,24 +542,77 @@ service cloud.firestore {
       let nextPhase = request.resource.data.phase;
       let prevRound = resource.data.currentRound;
       let nextRound = request.resource.data.currentRound;
+      let roomDiff = request.resource.data.diff(resource.data).affectedKeys();
       return isRanker() &&
              uidNotModified() &&
              areImmutableFieldsUnchanged(['hostId', 'config', 'password']) &&
+             prevRound != null &&
              (
                (
+                 // 1. Mulligan (1x card replacement during 'ranking')
                  prevPhase == 'ranking' &&
                  nextPhase == 'ranking' &&
-                 prevRound != null &&
                  nextRound != null &&
-                 (!('mulliganUsed' in prevRound) || prevRound.mulliganUsed == false) &&
-                 'mulliganUsed' in nextRound &&
-                 nextRound.mulliganUsed == true &&
-                 request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedCardIds', 'currentRound', 'updatedAt']) &&
+                 prevRound.get('mulliganUsed', false) == false &&
+                 nextRound.get('mulliganUsed', false) == true &&
+                 roomDiff.hasOnly(['usedCardIds', 'currentRound', 'updatedAt']) &&
                  nextRound.diff(prevRound).affectedKeys().hasOnly(['cards', 'groupGuess', 'mulliganUsed'])
                ) ||
-               (prevPhase == 'ranking' && nextPhase == 'guessing') ||
-               (prevPhase == 'guessing' && nextPhase == 'revealing') ||
-               (prevPhase == 'revealing' && nextPhase in ['revealing', 'ranking', 'finished'])
+               (
+                 // 2. Lock secret ranking ('ranking' -> 'guessing')
+                 prevPhase == 'ranking' &&
+                 nextPhase == 'guessing' &&
+                 nextRound != null &&
+                 nextRound.secretOrder.size() == 5 &&
+                 roomDiff.hasOnly(['phase', 'currentRound', 'updatedAt']) &&
+                 nextRound.diff(prevRound).affectedKeys().hasOnly([
+                   'secretOrder', 'groupGuess', 'guesses', 'guessingStartedAt'
+                 ])
+               ) ||
+               (
+                 // 3. Lock guesses and start reveal ('guessing' -> 'revealing')
+                 prevPhase == 'guessing' &&
+                 nextPhase == 'revealing' &&
+                 nextRound != null &&
+                 nextRound.revealedPositions.size() == 0 &&
+                 roomDiff.hasOnly(['phase', 'currentRound', 'updatedAt']) &&
+                 nextRound.diff(prevRound).affectedKeys().hasOnly(['revealedPositions'])
+               ) ||
+               (
+                 // 4. Reveal podium positions & finalize round score ('revealing' -> 'revealing')
+                 prevPhase == 'revealing' &&
+                 nextPhase == 'revealing' &&
+                 nextRound != null &&
+                 roomDiff.hasOnly([
+                   'players', 'teamScore', 'teamMaxScore', 'currentRound', 'history', 'updatedAt'
+                 ]) &&
+                 (
+                   !('players' in roomDiff) ||
+                   isScoreOnlyPlayerListUpdate(request.resource.data.players, resource.data.players)
+                 ) &&
+                 nextRound.diff(prevRound).affectedKeys().hasOnly([
+                   'revealedPositions', 'scored', 'roundHits'
+                 ])
+               ) ||
+               (
+                 // 5a. Advance to next round ('revealing' -> 'ranking')
+                 prevPhase == 'revealing' &&
+                 nextPhase == 'ranking' &&
+                 nextRound != null &&
+                 nextRound.number == prevRound.number + 1 &&
+                 nextRound.secretOrder.size() == 0 &&
+                 nextRound.guesses.size() == 0 &&
+                 nextRound.revealedPositions.size() == 0 &&
+                 nextRound.scored == false &&
+                 nextRound.roundHits == 0 &&
+                 roomDiff.hasOnly(['phase', 'usedCardIds', 'currentRound', 'updatedAt'])
+               ) ||
+               (
+                 // 5b. Finish game after final round ('revealing' -> 'finished')
+                 prevPhase == 'revealing' &&
+                 nextPhase == 'finished' &&
+                 roomDiff.hasOnly(['phase', 'updatedAt'])
+               )
              );
     }
 
@@ -347,7 +620,7 @@ service cloud.firestore {
       return newPlayer.id == uid &&
              newPlayer.score == 0 &&
              newPlayer.isHost == false &&
-             (!('isBot' in newPlayer) || newPlayer.isBot == false);
+             newPlayer.get('isBot', false) == false;
     }
 
     function isJoiningLobby() {
@@ -358,10 +631,12 @@ service cloud.firestore {
              request.resource.data.phase == 'lobby' &&
              uidNotModified() &&
              request.resource.data.diff(resource.data).affectedKeys().hasOnly(['players', 'updatedAt']) &&
+             prevCount >= 1 &&
              nextPlayers.size() == prevCount + 1 &&
              nextPlayers.size() <= 10 &&
              !isPlayerInList(prevPlayers, request.auth.uid) &&
              nextPlayers[0:prevCount] == prevPlayers &&
+             isValidPlayer(nextPlayers[prevCount]) &&
              isValidNewLobbyPlayer(nextPlayers[prevCount], request.auth.uid);
     }
 
@@ -390,34 +665,22 @@ service cloud.firestore {
       let prevPlayers = resource.data.players;
       let nextPlayers = request.resource.data.players;
       let uid = request.auth.uid;
-      return nextPlayers.size() == prevPlayers.size() - 1 &&
+      return !isHost() &&
+             uidNotModified() &&
+             nextPlayers.size() == prevPlayers.size() - 1 &&
              nextPlayers.size() >= 1 &&
+             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['players', 'updatedAt']) &&
              (
-               (
-                 !isHost() &&
-                 uidNotModified() &&
-                 request.resource.data.diff(resource.data).affectedKeys().hasOnly(['players', 'updatedAt']) &&
-                 (
-                   isRemovingPlayerAt(prevPlayers, nextPlayers, 0, uid) ||
-                   isRemovingPlayerAt(prevPlayers, nextPlayers, 1, uid) ||
-                   isRemovingPlayerAt(prevPlayers, nextPlayers, 2, uid) ||
-                   isRemovingPlayerAt(prevPlayers, nextPlayers, 3, uid) ||
-                   isRemovingPlayerAt(prevPlayers, nextPlayers, 4, uid) ||
-                   isRemovingPlayerAt(prevPlayers, nextPlayers, 5, uid) ||
-                   isRemovingPlayerAt(prevPlayers, nextPlayers, 6, uid) ||
-                   isRemovingPlayerAt(prevPlayers, nextPlayers, 7, uid) ||
-                   isRemovingPlayerAt(prevPlayers, nextPlayers, 8, uid) ||
-                   isRemovingPlayerAt(prevPlayers, nextPlayers, 9, uid)
-                 )
-               ) ||
-               (
-                 isHost() &&
-                 request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hostId', 'players', 'updatedAt']) &&
-                 isPlayerInList(prevPlayers, uid) &&
-                 !isPlayerInList(nextPlayers, uid) &&
-                 request.resource.data.hostId != uid &&
-                 isPlayerInList(nextPlayers, request.resource.data.hostId)
-               )
+               isRemovingPlayerAt(prevPlayers, nextPlayers, 0, uid) ||
+               isRemovingPlayerAt(prevPlayers, nextPlayers, 1, uid) ||
+               isRemovingPlayerAt(prevPlayers, nextPlayers, 2, uid) ||
+               isRemovingPlayerAt(prevPlayers, nextPlayers, 3, uid) ||
+               isRemovingPlayerAt(prevPlayers, nextPlayers, 4, uid) ||
+               isRemovingPlayerAt(prevPlayers, nextPlayers, 5, uid) ||
+               isRemovingPlayerAt(prevPlayers, nextPlayers, 6, uid) ||
+               isRemovingPlayerAt(prevPlayers, nextPlayers, 7, uid) ||
+               isRemovingPlayerAt(prevPlayers, nextPlayers, 8, uid) ||
+               isRemovingPlayerAt(prevPlayers, nextPlayers, 9, uid)
              );
     }
 
@@ -446,15 +709,6 @@ service cloud.firestore {
              );
     }
 
-    function isValidPlayerGuess(guess, uid) {
-      return guess is map &&
-             hasRequiredFields(guess, ['playerId', 'order', 'submittedAt']) &&
-             hasOnlyAllowedFields(guess, ['playerId', 'order', 'submittedAt']) &&
-             guess.playerId == uid &&
-             isValidCardIdList(guess.order) &&
-             guess.submittedAt is int && guess.submittedAt > 0;
-    }
-
     function isSubmittingCompetitiveGuess() {
       let uid = request.auth.uid;
       let prevRound = resource.data.currentRound;
@@ -469,9 +723,12 @@ service cloud.firestore {
              request.resource.data.diff(resource.data).affectedKeys().hasOnly(['currentRound', 'updatedAt']) &&
              nextRound.diff(prevRound).affectedKeys().hasOnly(['guesses']) &&
              nextRound.guesses.diff(prevRound.guesses).affectedKeys().hasOnly([uid]) &&
-             uid in nextRound.guesses &&
-             isValidPlayerGuess(nextRound.guesses[uid], uid);
+             uid in nextRound.guesses;
     }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
 
     match /rooms/{roomCode} {
       allow get: if isAuthenticated() && isValidRoomCode(roomCode);
@@ -480,22 +737,11 @@ service cloud.firestore {
 
       allow create: if isAuthenticated() &&
                        uidUnchanged() &&
-                       isValidRoom(request.resource.data, roomCode) &&
-                       request.resource.data.hostId == request.auth.uid &&
-                       request.resource.data.phase == 'lobby' &&
-                       request.resource.data.currentRound == null &&
-                       request.resource.data.usedCardIds.size() == 0 &&
-                       request.resource.data.history.size() == 0 &&
-                       request.resource.data.teamScore == 0 &&
-                       request.resource.data.teamMaxScore == 0 &&
-                       request.resource.data.players.size() == 1 &&
-                       request.resource.data.players[0].id == request.auth.uid &&
-                       request.resource.data.players[0].isHost == true &&
-                       request.resource.data.players[0].score == 0;
+                       isValidRoomOnCreate(request.resource.data, roomCode);
 
       allow update: if isAuthenticated() &&
                        areImmutableFieldsUnchanged(['code', 'createdAt']) &&
-                       isValidRoom(request.resource.data, roomCode) &&
+                       isValidRoomOnUpdate(request.resource.data, resource.data, roomCode) &&
                        (
                          isValidHostUpdate() ||
                          isValidRankerUpdate() ||
@@ -509,6 +755,7 @@ service cloud.firestore {
       allow delete: if isHost();
     }
 
+    // Default deny for all other paths
     match /{document=**} {
       allow read, write: if false;
     }
