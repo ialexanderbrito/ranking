@@ -169,8 +169,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             {ALL_THEME_CARDS.length} cartas · 7 baralhos
           </span>
           <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#0F3554] bg-[#DFF5FD] px-3 py-1 font-display text-xs font-bold text-[#0F3554] shadow-[0_2px_0_#0F3554]">
-            <HugeiconsIcon icon={UserGroupIcon} size={13} strokeWidth={2.5} />2
-            a 10 jogadores
+            <HugeiconsIcon icon={UserGroupIcon} size={13} strokeWidth={2.5} />
+            2+ jogadores
           </span>
         </div>
 

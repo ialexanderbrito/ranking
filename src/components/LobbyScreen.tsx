@@ -133,6 +133,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
 
   const isPassAndPlay = Boolean(room.isPassAndPlay);
   const isLocalOnly = isDemoMode || isPassAndPlay;
+  const canAddPlayer = !isLocalOnly || room.players.length < 10;
   const customCards = useMemo(
     () => room.config.customCards ?? [],
     [room.config.customCards],
@@ -212,7 +213,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   const handleAddLocalPlayerSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const clean = localPlayerName.trim();
-    if (!clean || room.players.length >= 10) return;
+    if (!clean || (isLocalOnly && room.players.length >= 10)) return;
     onAddLocalPlayer(clean);
     setLocalPlayerName('');
   };
@@ -415,7 +416,8 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                   size={13}
                   strokeWidth={2.5}
                 />
-                {room.players.length}/10
+                {room.players.length}
+                {isLocalOnly ? '/10' : ''}
               </span>
             </div>
           </div>
@@ -539,7 +541,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               })}
 
               {/* Interactive Empty Seat on Stage (+ Convidar or + Bot) */}
-              {!isPassAndPlay && room.players.length < 10 && (
+              {!isPassAndPlay && canAddPlayer && (
                 <button
                   type="button"
                   onClick={isDemoMode ? onAddBot : handleCopyInvite}

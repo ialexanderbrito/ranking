@@ -1,0 +1,95 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      "$roomCode": {
+        ".read": "auth != null && $roomCode.matches(/^[A-Z0-9]{4,6}$/) && (!data.exists() || data.child('state/phase').val() == 'lobby' || data.child('state/hostId').val() == auth.uid || data.child('players').child(auth.uid).exists())",
+        ".write": "auth != null && $roomCode.matches(/^[A-Z0-9]{4,6}$/) && ((!data.exists() && newData.child('state/hostId').val() == auth.uid) || (data.exists() && data.child('state/hostId').val() == auth.uid && !newData.exists()))",
+        ".validate": "newData.hasChildren(['state', 'players'])",
+        "state": {
+          ".write": "auth != null && (data.parent().child('state/hostId').val() == auth.uid || data.parent().child('state/currentRound/rankerId').val() == auth.uid)",
+          ".validate": "newData.hasChildren(['code', 'phase', 'hostId', 'config', 'teamScore', 'teamMaxScore', 'createdAt', 'updatedAt']) && newData.child('code').val() == $roomCode && newData.child('phase').val().matches(/^(lobby|ranking|guessing|revealing|finished)$/)",
+          "hostId": {
+            ".validate": "(auth != null && !data.exists() && newData.val() == auth.uid) || newData.val() == data.val() || (auth != null && data.val() == auth.uid)"
+          }
+        },
+        "players": {
+          ".write": "auth != null && (data.parent().child('state/hostId').val() == auth.uid || data.parent().child('state/currentRound/rankerId').val() == auth.uid)",
+          "$playerId": {
+            ".write": "auth != null && (data.parent().parent().child('state/hostId').val() == auth.uid || data.parent().parent().child('state/currentRound/rankerId').val() == auth.uid || (auth.uid == $playerId && ((!data.exists() && data.parent().parent().child('state/phase').val() == 'lobby' && newData.hasChildren(['id', 'name', 'score', 'isHost', 'avatarColor', 'joinedAt', 'order']) && newData.child('id').val() == $playerId) || (data.exists() && !newData.exists()))))",
+            ".validate": "(!newData.exists()) || (newData.hasChildren(['id', 'name', 'score', 'isHost', 'avatarColor', 'joinedAt', 'order']) && newData.child('id').val() == $playerId && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 30 && newData.child('score').isNumber() && newData.child('score').val() >= 0 && newData.child('isHost').isBoolean() && newData.child('avatarColor').isString() && newData.child('avatarColor').val().length > 0 && newData.child('avatarColor').val().length <= 32 && newData.child('joinedAt').isNumber() && newData.child('order').isNumber() && (!data.exists() || newData.child('score').val() == data.child('score').val() || data.parent().parent().child('state/hostId').val() == auth.uid || data.parent().parent().child('state/currentRound/rankerId').val() == auth.uid) && (!data.exists() || newData.child('isHost').val() == data.child('isHost').val() || data.parent().parent().child('state/hostId').val() == auth.uid) && (!data.exists() || newData.child('name').val() == data.child('name').val() || data.parent().parent().child('state/hostId').val() == auth.uid) && (!data.exists() || newData.child('isBot').val() == data.child('isBot').val() || data.parent().parent().child('state/hostId').val() == auth.uid) && (!data.exists() || newData.child('order').val() == data.child('order').val() || data.parent().parent().child('state/hostId').val() == auth.uid) && (!data.exists() || newData.child('joinedAt').val() == data.child('joinedAt').val()) && (data.exists() || (auth != null && newData.child('score').val() == 0 && newData.child('isHost').val() == (newData.parent().parent().child('state/hostId').val() == auth.uid) && (!newData.child('isBot').exists() || newData.child('isBot').val() == false))) && (!newData.child('avatarEmoji').exists() || (newData.child('avatarEmoji').isString() && newData.child('avatarEmoji').val().length <= 16)) && (!newData.child('isBot').exists() || newData.child('isBot').isBoolean()))",
+            "id": {
+              ".validate": true
+            },
+            "name": {
+              ".validate": true
+            },
+            "score": {
+              ".validate": true
+            },
+            "isHost": {
+              ".validate": true
+            },
+            "isBot": {
+              ".validate": true
+            },
+            "avatarColor": {
+              ".write": "auth != null && auth.uid == $playerId && data.parent().child('id').val() == $playerId",
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 32"
+            },
+            "avatarEmoji": {
+              ".write": "auth != null && auth.uid == $playerId && data.parent().child('id').val() == $playerId",
+              ".validate": "newData.isString() && newData.val().length <= 16"
+            },
+            "joinedAt": {
+              ".validate": true
+            },
+            "order": {
+              ".validate": true
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "activity": {
+          ".write": "auth != null && (data.parent().child('state/hostId').val() == auth.uid || data.parent().child('state/currentRound/rankerId').val() == auth.uid)",
+          "groupGuess": {
+            ".write": "auth != null && data.parent().parent().child('players').child(auth.uid).exists() && data.parent().parent().child('state/phase').val() == 'guessing' && data.parent().parent().child('state/config/scoringMode').val() == 'coop' && data.parent().parent().child('state/currentRound/rankerId').val() != auth.uid",
+            ".validate": "newData.hasChildren(['0', '1', '2', '3', '4'])",
+            "0": {
+              ".validate": "newData.isString()"
+            },
+            "1": {
+              ".validate": "newData.isString()"
+            },
+            "2": {
+              ".validate": "newData.isString()"
+            },
+            "3": {
+              ".validate": "newData.isString()"
+            },
+            "4": {
+              ".validate": "newData.isString()"
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          "guesses": {
+            "$playerId": {
+              ".write": "auth != null && auth.uid == $playerId && data.parent().parent().parent().child('players').child(auth.uid).exists() && data.parent().parent().parent().child('state/phase').val() == 'guessing' && data.parent().parent().parent().child('state/config/scoringMode').val() == 'competitive' && data.parent().parent().parent().child('state/currentRound/rankerId').val() != auth.uid",
+              ".validate": "newData.child('playerId').val() == $playerId && newData.child('order').hasChildren(['0', '1', '2', '3', '4']) && newData.child('submittedAt').isNumber()",
+              "order": {
+                "$position": {
+                  ".validate": "$position.matches(/^[0-4]$/) && newData.isString()"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

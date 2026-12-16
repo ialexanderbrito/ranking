@@ -29,7 +29,7 @@ Do que **mais ama (1º)** ao que **mais odeia (5º)**: teste a sintonia da galer
 
 ### 🚀 Destaques da Experiência
 
-- **⚡ Entrada Sem Burocracia**: Crie ou entre em salas de até **10 jogadores** via código curto, link direto, QR Code e proteção opcional por senha (com autenticação anônima).
+- **⚡ Entrada Sem Burocracia**: Crie ou entre em salas online sem limite fixo de jogadores via código curto, link direto, QR Code e proteção opcional por senha (com autenticação anônima).
 - **🃏 185 Cartas em 3 Baralhos**: Combine temas clássicos, situações de trabalho & calls e polêmicas que sempre dividem a mesa diretamente no lobby.
 - **🤝 Dois Modos de Jogo**: Jogue no modo **Cooperativo** (palpite em consenso para medir a sintonia do grupo) ou **Competitivo** (cada um disputa o pódio individual).
 - **🏆 Revelação Cheia de Suspense**: Descubra as posições uma a uma (ou todas de uma vez), com efeitos sonoros, confetes e selos de sintonia ao final da partida.
@@ -55,8 +55,8 @@ Do que **mais ama (1º)** ao que **mais odeia (5º)**: teste a sintonia da galer
     <td width="50%">
       <h3>🤝 Multiplayer &amp; Experiência</h3>
       <ul>
-        <li><strong>Tempo Real com Firestore</strong>: Estado da sala, palpites, revelações e placar sincronizados instantaneamente.</li>
-        <li><strong>Segurança Dedicada</strong>: Regras granulares no Cloud Firestore (<code>firestore.rules</code>) e suporte opcional a Firebase App Check (reCAPTCHA Enterprise/v3).</li>
+        <li><strong>Tempo Real com Realtime Database</strong>: Estado da sala, jogadores e palpites sincronizados instantaneamente.</li>
+        <li><strong>Segurança Dedicada</strong>: Regras de acesso do Realtime Database (<code>database.rules.json</code>), regras do Cloud Firestore (<code>firestore.rules</code>) e suporte opcional a Firebase App Check (reCAPTCHA Enterprise/v3).</li>
         <li><strong>Modo Demo Instantâneo</strong>: Simule partidas completas com bots direto no navegador, sem precisar de backend.</li>
         <li><strong>Instalável (PWA)</strong>: Experiência fluida em dispositivos móveis e desktop com suporte a instalação.</li>
       </ul>
@@ -119,7 +119,7 @@ O jogo conta com **185 cartas** divididas em 3 baralhos combináveis no lobby:
 
 Acesse [http://localhost:5173](http://localhost:5173) no seu navegador.
 
-> ℹ️ _Por padrão, o projeto funciona em **Modo Demo Local com bots** sem nenhuma configuração. Para habilitar o **Multiplayer Online**, ative **Authentication (Login anônimo)** e **Cloud Firestore** no [Firebase Console](https://console.firebase.google.com/), copie `.env.example` para `.env.local` e preencha suas credenciais (com suporte opcional a App Check via reCAPTCHA Enterprise/v3):_
+> ℹ️ _Por padrão, o projeto funciona em **Modo Demo Local com bots** sem nenhuma configuração. Para habilitar o **Multiplayer Online**, ative **Authentication (Login anônimo)** e **Realtime Database** no [Firebase Console](https://console.firebase.google.com/), copie `.env.example` para `.env.local` e preencha suas credenciais. O endpoint `VITE_FIREBASE_DATABASE_URL` já aponta para a instância deste projeto e pode ser alterado se necessário. O App Check via reCAPTCHA Enterprise/v3 é opcional._
 >
 > ```bash
 > cp .env.example .env.local
@@ -147,7 +147,7 @@ yarn build
 firebase deploy
 ```
 
-Isso publica o build da pasta `dist/` no **Firebase Hosting** (com headers de segurança e rewrite SPA configurados em `firebase.json`) e aplica as regras de segurança definidas em `firestore.rules`. O projeto também inclui `vercel.json` pronto para deploy na **Vercel**.
+Isso publica o build da pasta `dist/` no **Firebase Hosting** (com headers de segurança e rewrite SPA configurados em `firebase.json`) e aplica as regras de segurança definidas em `firestore.rules` e `database.rules.json`. Salas existentes armazenadas no Firestore precisam ser recriadas após a migração para o Realtime Database. O projeto também inclui `vercel.json` pronto para deploy na **Vercel**.
 
 ---
 
@@ -155,7 +155,7 @@ Isso publica o build da pasta `dist/` no **Firebase Hosting** (com headers de se
 
 - **Interface & Componentes**: [React 19](https://react.dev/), [TypeScript 6](https://www.typescriptlang.org/), [Tailwind CSS v4](https://tailwindcss.com/)
 - **Animações, Ícones & Extras**: [Motion](https://motion.dev/), [Hugeicons](https://hugeicons.com/), [canvas-confetti](https://github.com/catdad/canvas-confetti), [qrcode.react](https://github.com/zpao/qrcode.react)
-- **Tempo Real & Hospedagem**: [Firebase](https://firebase.google.com/) (Authentication anônima, Cloud Firestore, App Check e Firebase Hosting)
+- **Tempo Real & Hospedagem**: [Firebase](https://firebase.google.com/) (Authentication anônima, Realtime Database, Cloud Firestore, App Check e Firebase Hosting)
 - **Build, PWA & Qualidade**: [Vite 8](https://vite.dev/), [vite-plugin-pwa](https://vite-pwa-org.netlify.app/), [ESLint 10](https://eslint.org/) e [Prettier 3](https://prettier.io/)
 
 ---

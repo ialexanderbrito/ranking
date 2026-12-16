@@ -1,15 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
-  deleteDoc,
-  doc,
-  getDoc,
-  onSnapshot,
-  setDoc,
-  updateDoc,
-} from 'firebase/firestore';
+  child,
+  get,
+  onValue,
+  ref,
+  remove,
+  runTransaction,
+  set,
+  update,
+} from 'firebase/database';
 
-import { db, ensureAnonymousAuth, isFirebaseConfigured } from '@/lib/firebase';
+import {
+  ensureAnonymousAuth,
+  isFirebaseConfigured,
+  realtimeDb,
+} from '@/lib/firebase';
 import {
   AVATAR_COLORS,
   countExactMatches,
@@ -47,6 +53,107 @@ const BOT_NAMES = [
   'Camila',
   'Rafael',
 ];
+
+interface StoredPlayer extends Player {
+  order: number;
+}
+
+type StoredRoundState = Omit<RoundState, 'groupGuess' | 'guesses'>;
+
+type StoredRoomState = Omit<
+  RoomState,
+  'currentRound' | 'history' | 'players' | 'usedCardIds'
+> & {
+  currentRound?: StoredRoundState;
+  history?: RoundHistoryEntry[];
+  usedCardIds?: string[];
+};
+
+interface StoredRoom {
+  state: StoredRoomState;
+  players: Record<string, StoredPlayer>;
+  activity?: {
+    groupGuess?: string[];
+    guesses?: Record<string, PlayerGuess>;
+  };
+}
+
+function toStoredRoom(room: RoomState): StoredRoom {
+  const { players, currentRound, usedCardIds, history, ...state } = room;
+  const storedState: StoredRoomState = {
+    ...state,
+    ...(usedCardIds.length > 0 ? { usedCardIds } : {}),
+    ...(history.length > 0 ? { history } : {}),
+    ...(currentRound
+      ? {
+          currentRound: (({
+            groupGuess: _groupGuess,
+            guesses: _guesses,
+            ...round
+          }) => round)(currentRound),
+        }
+      : {}),
+  };
+
+  const config =
+    storedState.config.customCards?.length === 0
+      ? (({ customCards: _customCards, ...rest }) => rest)(storedState.config)
+      : storedState.config;
+
+  return {
+    state: { ...storedState, config },
+    players: Object.fromEntries(
+      players.map((player, order) => [player.id, { ...player, order }]),
+    ),
+    ...(currentRound
+      ? {
+          activity: {
+            ...(currentRound.groupGuess.length > 0
+              ? { groupGuess: currentRound.groupGuess }
+              : {}),
+            ...(Object.keys(currentRound.guesses).length > 0
+              ? { guesses: currentRound.guesses }
+              : {}),
+          },
+        }
+      : {}),
+  };
+}
+
+function fromStoredRoom(value: unknown): RoomState | null {
+  if (!value || typeof value !== 'object') return null;
+
+  const stored = value as Partial<StoredRoom>;
+  if (!stored.state || !stored.players) return null;
+
+  const players = Object.values(stored.players)
+    .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
+    .map(({ order: _order, ...player }) => player);
+
+  const state = stored.state;
+  const currentRound = state.currentRound
+    ? {
+        ...state.currentRound,
+        cards: state.currentRound.cards ?? [],
+        secretOrder: state.currentRound.secretOrder ?? [],
+        revealedPositions: state.currentRound.revealedPositions ?? [],
+        groupGuess: stored.activity?.groupGuess ?? [],
+        guesses: stored.activity?.guesses ?? {},
+      }
+    : null;
+
+  return {
+    ...state,
+    config: {
+      ...state.config,
+      customCards: state.config.customCards ?? [],
+    },
+    players,
+    usedCardIds: state.usedCardIds ?? [],
+    history: state.history ?? [],
+    currentRound,
+  };
+}
 
 function getTotalRounds(room: RoomState): number {
   if (room.config.maxRounds > 0) {
@@ -97,25 +204,129 @@ export function useGameRoom() {
         ...next,
         updatedAt: Math.max(Date.now(), next.createdAt, next.updatedAt),
       };
-      if (isDemoMode || safeNext.isPassAndPlay || !db) {
+      if (isDemoMode || safeNext.isPassAndPlay || !realtimeDb) {
         setRoom(safeNext);
         return;
       }
-      const ref = doc(db, 'rooms', safeNext.code);
-      await setDoc(ref, safeNext);
+      const roomRef = ref(realtimeDb, `rooms/${safeNext.code}`);
+      const stateRef = child(roomRef, 'state');
+      const playersRef = child(roomRef, 'players');
+      const activityRef = child(roomRef, 'activity');
+      const stored = toStoredRoom(safeNext);
+      const previousPlayers = room?.code === safeNext.code ? room.players : [];
+      const previousRoom = room?.code === safeNext.code ? room : null;
+      const previousState = previousRoom
+        ? toStoredRoom(previousRoom).state
+        : null;
+      const previousRound = previousRoom?.currentRound;
+      const activityChanged =
+        previousRound?.number !== safeNext.currentRound?.number ||
+        previousRound?.rankerId !== safeNext.currentRound?.rankerId ||
+        previousRound?.guessingStartedAt !==
+          safeNext.currentRound?.guessingStartedAt ||
+        JSON.stringify(previousRound?.groupGuess ?? []) !==
+          JSON.stringify(safeNext.currentRound?.groupGuess ?? []) ||
+        JSON.stringify(previousRound?.guesses ?? {}) !==
+          JSON.stringify(safeNext.currentRound?.guesses ?? {});
+      const syncPlayers = async () => {
+        const previousById = new Map(
+          previousPlayers.map((player) => [player.id, player]),
+        );
+        const nextIds = new Set(safeNext.players.map((player) => player.id));
+
+        await Promise.all([
+          ...safeNext.players.map(async (player, order) => {
+            const previous = previousById.get(player.id);
+            if (
+              previous &&
+              JSON.stringify(previous) === JSON.stringify(player) &&
+              previousPlayers.findIndex((item) => item.id === player.id) ===
+                order
+            ) {
+              return;
+            }
+            await set(child(playersRef, player.id), {
+              ...player,
+              order,
+            } satisfies StoredPlayer);
+          }),
+          ...previousPlayers
+            .filter((player) => !nextIds.has(player.id))
+            .map((player) => remove(child(playersRef, player.id))),
+        ]);
+      };
+      const syncActivity = async () => {
+        if (!activityChanged) return;
+        if (stored.activity) {
+          await set(activityRef, stored.activity);
+        } else {
+          await remove(activityRef);
+        }
+      };
+      const syncState = async () => {
+        if (!previousState) {
+          throw new Error('Estado anterior da sala indisponível.');
+        }
+        const result = await runTransaction(stateRef, (current) => {
+          if (!current) return;
+
+          const merged = { ...(current as StoredRoomState) };
+          const previous = previousState as Record<string, unknown>;
+          const nextState = stored.state as Record<string, unknown>;
+          const keys = new Set([
+            ...Object.keys(previous),
+            ...Object.keys(nextState),
+          ]);
+
+          for (const key of keys) {
+            if (
+              JSON.stringify(previous[key]) === JSON.stringify(nextState[key])
+            ) {
+              continue;
+            }
+            if (Object.prototype.hasOwnProperty.call(nextState, key)) {
+              Object.assign(merged, { [key]: nextState[key] });
+            } else {
+              delete (merged as Record<string, unknown>)[key];
+            }
+          }
+
+          return merged;
+        });
+        if (!result.committed) {
+          throw new Error(
+            'A sala foi encerrada antes de salvar as alterações.',
+          );
+        }
+      };
+
+      if (room?.hostId !== safeNext.hostId) {
+        await syncPlayers();
+        await syncActivity();
+        await syncState();
+      } else {
+        await syncState();
+        await syncPlayers();
+        await syncActivity();
+      }
     },
-    [isDemoMode],
+    [isDemoMode, room],
   );
 
   const subscribeToRoom = useCallback((code: string) => {
-    if (!db) return;
+    if (!realtimeDb) return;
     unsubRef.current?.();
-    const ref = doc(db, 'rooms', code);
-    unsubRef.current = onSnapshot(
-      ref,
+    const roomRef = ref(realtimeDb, `rooms/${code}`);
+    unsubRef.current = onValue(
+      roomRef,
       (snap) => {
         if (snap.exists()) {
-          setRoom(snap.data() as RoomState);
+          const nextRoom = fromStoredRoom(snap.val());
+          if (nextRoom) {
+            setRoom(nextRoom);
+          } else {
+            setError('Os dados desta sala estão inválidos.');
+          }
         } else {
           unsubRef.current?.();
           unsubRef.current = null;
@@ -203,7 +414,16 @@ export function useGameRoom() {
         if (useDemo) {
           setRoom(newRoom);
         } else {
-          await setDoc(doc(db!, 'rooms', code), newRoom);
+          if (!realtimeDb) {
+            throw new Error('Realtime Database não configurado.');
+          }
+          const created = await runTransaction(
+            ref(realtimeDb, `rooms/${code}`),
+            (current) => (current === null ? toStoredRoom(newRoom) : undefined),
+          );
+          if (!created.committed) {
+            throw new Error('O código da sala já está em uso.');
+          }
           subscribeToRoom(code);
         }
       } catch (err) {
@@ -212,10 +432,11 @@ export function useGameRoom() {
           err && typeof err === 'object' && 'code' in err
             ? String((err as { code: unknown }).code)
             : '';
+        const detail = err instanceof Error ? err.message : '';
         setError(
           code
             ? `Não foi possível criar a sala (${code}). Verifique sua conexão.`
-            : 'Não foi possível criar a sala. Verifique sua conexão.',
+            : detail || 'Não foi possível criar a sala. Verifique sua conexão.',
         );
       } finally {
         setLoading(false);
@@ -294,7 +515,7 @@ export function useGameRoom() {
     ) => {
       setError(null);
       setPasswordRequired(false);
-      if (!isFirebaseConfigured || !db) {
+      if (!isFirebaseConfigured || !realtimeDb) {
         setError(
           'Firebase não configurado. Use o Modo Demo ou Presencial para jogar agora.',
         );
@@ -313,15 +534,19 @@ export function useGameRoom() {
         const uid = await ensureAnonymousAuth();
         setPlayerId(uid);
 
-        const ref = doc(db, 'rooms', code);
-        const snap = await getDoc(ref);
+        const roomRef = ref(realtimeDb, `rooms/${code}`);
+        const snap = await get(roomRef);
 
         if (!snap.exists()) {
           setError(`Sala "${code}" não encontrada.`);
           return;
         }
 
-        const data = snap.data() as RoomState;
+        const data = fromStoredRoom(snap.val());
+        if (!data) {
+          setError('Os dados desta sala estão inválidos.');
+          return;
+        }
 
         if (data.password && data.password !== password.trim()) {
           setPasswordRequired(true);
@@ -337,10 +562,6 @@ export function useGameRoom() {
         if (!alreadyIn) {
           if (data.phase !== 'lobby') {
             setError('A partida já começou nesta sala.');
-            return;
-          }
-          if (data.players.length >= 10) {
-            setError('A sala já atingiu o limite máximo de 10 jogadores.');
             return;
           }
 
@@ -362,10 +583,15 @@ export function useGameRoom() {
             joinedAt: Date.now(),
           };
 
-          await updateDoc(ref, {
-            players: [...data.players, newPlayer],
-            updatedAt: Math.max(Date.now(), data.createdAt, data.updatedAt),
-          });
+          const joinResult = await runTransaction(
+            child(roomRef, `players/${uid}`),
+            (current) =>
+              current === null ? { ...newPlayer, order: Date.now() } : current,
+          );
+          if (!joinResult.committed) {
+            setError('Não foi possível entrar. A partida pode ter começado.');
+            return;
+          }
         }
 
         subscribeToRoom(code);
@@ -391,11 +617,12 @@ export function useGameRoom() {
     unsubRef.current?.();
     unsubRef.current = null;
 
-    if (room && !isLocalRoom && db && playerId) {
+    const database = realtimeDb;
+    if (room && !isLocalRoom && database && playerId) {
       try {
         const remaining = room.players.filter((p) => p.id !== playerId);
         if (remaining.length === 0 && room.hostId === playerId) {
-          await deleteDoc(doc(db, 'rooms', room.code));
+          await remove(ref(database, `rooms/${room.code}`));
         } else if (remaining.length !== room.players.length) {
           const nextHostId =
             room.hostId === playerId
@@ -405,11 +632,30 @@ export function useGameRoom() {
             ...p,
             isHost: p.id === nextHostId,
           }));
-          await updateDoc(doc(db, 'rooms', room.code), {
-            hostId: nextHostId,
-            players: updatedRemaining,
-            updatedAt: Math.max(Date.now(), room.createdAt, room.updatedAt),
-          });
+          if (room.hostId === playerId) {
+            await Promise.all(
+              updatedRemaining.map((player, order) =>
+                set(ref(database, `rooms/${room.code}/players/${player.id}`), {
+                  ...player,
+                  order,
+                }),
+              ),
+            );
+            await remove(
+              ref(database, `rooms/${room.code}/players/${playerId}`),
+            );
+            const stored = toStoredRoom({
+              ...room,
+              hostId: nextHostId,
+              players: updatedRemaining,
+              updatedAt: Math.max(Date.now(), room.createdAt, room.updatedAt),
+            });
+            await set(ref(database, `rooms/${room.code}/state`), stored.state);
+          } else {
+            await remove(
+              ref(database, `rooms/${room.code}/players/${playerId}`),
+            );
+          }
         }
       } catch (err) {
         console.error(err);
@@ -425,9 +671,9 @@ export function useGameRoom() {
     unsubRef.current?.();
     unsubRef.current = null;
 
-    if (room && !isLocalRoom && db && room.hostId === playerId) {
+    if (room && !isLocalRoom && realtimeDb && room.hostId === playerId) {
       try {
-        await deleteDoc(doc(db, 'rooms', room.code));
+        await remove(ref(realtimeDb, `rooms/${room.code}`));
       } catch (err) {
         console.error(err);
       }
@@ -548,13 +794,24 @@ export function useGameRoom() {
         }
         return base;
       });
-      await persistRoom({
+      const nextRoom = {
         ...room,
         players: nextPlayers,
         updatedAt: Date.now(),
+      };
+      if (isLocalRoom || !realtimeDb) {
+        await persistRoom(nextRoom);
+        return;
+      }
+
+      const player = nextPlayers.find((item) => item.id === playerId);
+      if (!player) return;
+      await update(ref(realtimeDb, `rooms/${room.code}/players/${playerId}`), {
+        avatarColor: player.avatarColor,
+        avatarEmoji: player.avatarEmoji ?? null,
       });
     },
-    [room, playerId, persistRoom],
+    [room, playerId, isLocalRoom, persistRoom],
   );
 
   const updateConfig = useCallback(
@@ -777,7 +1034,7 @@ export function useGameRoom() {
         groupGuess,
       };
 
-      if (isLocalRoom || !db) {
+      if (isLocalRoom || !realtimeDb) {
         setRoom({
           ...room,
           currentRound: nextRound,
@@ -786,10 +1043,10 @@ export function useGameRoom() {
         return;
       }
 
-      await updateDoc(doc(db, 'rooms', room.code), {
-        currentRound: nextRound,
-        updatedAt: Date.now(),
-      });
+      await set(
+        ref(realtimeDb, `rooms/${room.code}/activity/groupGuess`),
+        groupGuess,
+      );
     },
     [room, isLocalRoom],
   );
@@ -821,7 +1078,7 @@ export function useGameRoom() {
         },
       };
 
-      if (isLocalRoom || !db) {
+      if (isLocalRoom || !realtimeDb) {
         setRoom({
           ...room,
           currentRound: nextRound,
@@ -830,10 +1087,10 @@ export function useGameRoom() {
         return;
       }
 
-      await updateDoc(doc(db, 'rooms', room.code), {
-        currentRound: nextRound,
-        updatedAt: Date.now(),
-      });
+      await set(
+        ref(realtimeDb, `rooms/${room.code}/activity/guesses/${playerId}`),
+        guess,
+      );
     },
     [room, isLocalRoom, playerId],
   );

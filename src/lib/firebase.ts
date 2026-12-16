@@ -6,11 +6,15 @@ import {
   type AppCheck,
 } from 'firebase/app-check';
 import { getAuth, signInAnonymously, type Auth } from 'firebase/auth';
+import { getDatabase, type Database } from 'firebase/database';
 import { getFirestore, type Firestore } from 'firebase/firestore';
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
   authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+  databaseURL:
+    import.meta.env.VITE_FIREBASE_DATABASE_URL ||
+    'https://ranking-7682a-default-rtdb.firebaseio.com',
   projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
   storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
   messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
@@ -27,6 +31,7 @@ export const isFirebaseConfigured = Boolean(
 let appCheck: AppCheck | null = null;
 let auth: Auth | null = null;
 let db: Firestore | null = null;
+let realtimeDb: Database | null = null;
 
 if (isFirebaseConfigured) {
   const app: FirebaseApp = initializeApp(firebaseConfig);
@@ -54,6 +59,7 @@ if (isFirebaseConfigured) {
   }
 
   auth = getAuth(app);
+  realtimeDb = getDatabase(app);
   db = getFirestore(app);
 }
 
@@ -68,4 +74,4 @@ export async function ensureAnonymousAuth(): Promise<string> {
   return cred.user.uid;
 }
 
-export { appCheck, auth, db };
+export { appCheck, auth, db, realtimeDb };
