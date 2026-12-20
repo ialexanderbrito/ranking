@@ -4,11 +4,13 @@ import { useEffect, useState } from 'react';
 import {
   AddCircleIcon,
   Cancel01Icon,
+  GlobalIcon,
   HelpCircleIcon,
   LockPasswordIcon,
   Login01Icon,
   RefreshIcon,
   SparklesIcon,
+  Tv01Icon,
   UserGroupIcon,
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
@@ -35,6 +37,7 @@ interface HomeScreenProps {
     forceDemo?: boolean,
     password?: string,
   ) => void;
+  onCreateTvRoom: (password?: string) => void;
   onCreatePassAndPlay: (profile: PlayerProfile) => void;
   onJoinRoom: (code: string, profile: PlayerProfile, password?: string) => void;
 }
@@ -87,11 +90,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   error,
   passwordRequired,
   onCreateRoom,
+  onCreateTvRoom,
   onCreatePassAndPlay,
   onJoinRoom,
 }) => {
   const initialPrefs = loadPlayerPrefs();
   const [activeTab, setActiveTab] = useState<'create' | 'join'>('create');
+  const [createMode, setCreateMode] = useState<'online' | 'tv'>('online');
   const [name, setName] = useState(initialPrefs.name);
   const [avatarColor, setAvatarColor] = useState(initialPrefs.avatarColor);
   const [avatarEmoji, setAvatarEmoji] = useState(initialPrefs.avatarEmoji);
@@ -101,7 +106,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const [createPassword, setCreatePassword] = useState('');
   const [joinPassword, setJoinPassword] = useState('');
   const [showRules, setShowRules] = useState(false);
-  const [rulesTab, setRulesTab] = useState<'online' | 'pass'>('online');
+  const [rulesTab, setRulesTab] = useState<'online' | 'tv' | 'pass'>('online');
   const [sampleIndex, setSampleIndex] = useState(0);
 
   useEffect(() => {
@@ -115,6 +120,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
   const currentSample = SHOWCASE_SAMPLES[sampleIndex];
   const avatarInitial = (name.trim() || 'J').slice(0, 1).toUpperCase();
+  let createButtonLabel =
+    createMode === 'tv' ? 'Criar Sala no Telão' : 'Criar Sala Online';
+  if (loading) {
+    createButtonLabel =
+      createMode === 'tv' ? 'Preparando telão...' : 'Criando sala...';
+  }
 
   const buildProfile = (fallbackName: string): PlayerProfile => {
     const cleanName = name.trim() || fallbackName;
@@ -143,6 +154,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
   const handleCreateOnline = (e: React.FormEvent) => {
     e.preventDefault();
+    if (createMode === 'tv') {
+      onCreateTvRoom(useCreatePassword ? createPassword : '');
+      return;
+    }
     onCreateRoom(
       buildProfile('Jogador 1'),
       false,
@@ -370,92 +385,94 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 </div>
 
                 {/* Shared Nickname Field with Clickable Avatar Color/Emoji Picker */}
-                <div className="mb-3.5">
-                  <div className="mb-1.5 flex items-center justify-between">
-                    <label
-                      htmlFor="player-name"
-                      className="text-[11px] font-extrabold tracking-wider text-[#1D4E78] uppercase"
-                    >
-                      Seu Apelido & Avatar
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => setShowAvatarPicker((prev) => !prev)}
-                      className="cursor-pointer text-[11px] font-extrabold text-[#C94483] hover:underline"
-                    >
-                      {showAvatarPicker ? 'Fechar cores' : 'Personalizar'}
-                    </button>
-                  </div>
-
-                  <div className="flex items-center gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => setShowAvatarPicker((prev) => !prev)}
-                      title="Clique para trocar cor ou emoji do avatar"
-                      style={{ backgroundColor: avatarColor }}
-                      className="press-tactile flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-2xl border-2 border-[#0F3554] font-display text-lg font-bold text-white shadow-[0_3px_0_#0F3554]"
-                    >
-                      {avatarEmoji || avatarInitial}
-                    </button>
-                    <input
-                      id="player-name"
-                      type="text"
-                      maxLength={18}
-                      value={name}
-                      onChange={(e) => handleNameChange(e.target.value)}
-                      placeholder="Ex: Alex, Mari, Dani..."
-                      className="h-12 w-full rounded-2xl border-2 border-[#0F3554]/20 bg-[#FFF8F9] px-4 text-sm font-bold text-[#0F3554] transition-colors placeholder:text-[#0F3554]/40 focus:border-[#F06EAA] focus:bg-white focus:outline-none sm:text-base"
-                    />
-                  </div>
-
-                  {/* Inline Avatar Color + Emoji Tray */}
-                  <AnimatePresence initial={false}>
-                    {showAvatarPicker && (
-                      <motion.div
-                        initial={{ opacity: 0, height: 0 }}
-                        animate={{ opacity: 1, height: 'auto' }}
-                        exit={{ opacity: 0, height: 0 }}
-                        transition={{ duration: 0.18 }}
-                        className="overflow-hidden"
+                {!(activeTab === 'create' && createMode === 'tv') && (
+                  <div className="mb-3.5">
+                    <div className="mb-1.5 flex items-center justify-between">
+                      <label
+                        htmlFor="player-name"
+                        className="text-[11px] font-extrabold tracking-wider text-[#1D4E78] uppercase"
                       >
-                        <div className="mt-2.5 space-y-2 rounded-2xl border-2 border-[#0F3554]/12 bg-[#FFF8EA] p-2.5">
-                          <div className="flex flex-wrap gap-1.5">
-                            {AVATAR_COLORS.slice(0, 8).map((color) => (
-                              <button
-                                key={color}
-                                type="button"
-                                onClick={() => handleColorPick(color)}
-                                aria-label={`Cor ${color}`}
-                                style={{ backgroundColor: color }}
-                                className={`h-6 w-6 cursor-pointer rounded-full border-2 transition-transform ${
-                                  avatarColor === color
-                                    ? 'scale-110 border-[#0F3554] ring-2 ring-[#0F3554]/25'
-                                    : 'border-white hover:scale-105'
-                                }`}
-                              />
-                            ))}
+                        Seu Apelido & Avatar
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => setShowAvatarPicker((prev) => !prev)}
+                        className="cursor-pointer text-[11px] font-extrabold text-[#C94483] hover:underline"
+                      >
+                        {showAvatarPicker ? 'Fechar cores' : 'Personalizar'}
+                      </button>
+                    </div>
+
+                    <div className="flex items-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setShowAvatarPicker((prev) => !prev)}
+                        title="Clique para trocar cor ou emoji do avatar"
+                        style={{ backgroundColor: avatarColor }}
+                        className="press-tactile flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-2xl border-2 border-[#0F3554] font-display text-lg font-bold text-white shadow-[0_3px_0_#0F3554]"
+                      >
+                        {avatarEmoji || avatarInitial}
+                      </button>
+                      <input
+                        id="player-name"
+                        type="text"
+                        maxLength={18}
+                        value={name}
+                        onChange={(e) => handleNameChange(e.target.value)}
+                        placeholder="Ex: Alex, Mari, Dani..."
+                        className="h-12 w-full rounded-2xl border-2 border-[#0F3554]/20 bg-[#FFF8F9] px-4 text-sm font-bold text-[#0F3554] transition-colors placeholder:text-[#0F3554]/40 focus:border-[#F06EAA] focus:bg-white focus:outline-none sm:text-base"
+                      />
+                    </div>
+
+                    {/* Inline Avatar Color + Emoji Tray */}
+                    <AnimatePresence initial={false}>
+                      {showAvatarPicker && (
+                        <motion.div
+                          initial={{ opacity: 0, height: 0 }}
+                          animate={{ opacity: 1, height: 'auto' }}
+                          exit={{ opacity: 0, height: 0 }}
+                          transition={{ duration: 0.18 }}
+                          className="overflow-hidden"
+                        >
+                          <div className="mt-2.5 space-y-2 rounded-2xl border-2 border-[#0F3554]/12 bg-[#FFF8EA] p-2.5">
+                            <div className="flex flex-wrap gap-1.5">
+                              {AVATAR_COLORS.slice(0, 8).map((color) => (
+                                <button
+                                  key={color}
+                                  type="button"
+                                  onClick={() => handleColorPick(color)}
+                                  aria-label={`Cor ${color}`}
+                                  style={{ backgroundColor: color }}
+                                  className={`h-6 w-6 cursor-pointer rounded-full border-2 transition-transform ${
+                                    avatarColor === color
+                                      ? 'scale-110 border-[#0F3554] ring-2 ring-[#0F3554]/25'
+                                      : 'border-white hover:scale-105'
+                                  }`}
+                                />
+                              ))}
+                            </div>
+                            <div className="flex flex-wrap gap-1">
+                              {AVATAR_EMOJIS.map((emoji) => (
+                                <button
+                                  key={emoji || 'letter'}
+                                  type="button"
+                                  onClick={() => handleEmojiPick(emoji)}
+                                  className={`flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border text-xs font-bold ${
+                                    avatarEmoji === emoji
+                                      ? 'border-[#0F3554] bg-white shadow-[0_1px_0_#0F3554]'
+                                      : 'border-transparent hover:bg-white/70'
+                                  }`}
+                                >
+                                  {emoji || avatarInitial}
+                                </button>
+                              ))}
+                            </div>
                           </div>
-                          <div className="flex flex-wrap gap-1">
-                            {AVATAR_EMOJIS.map((emoji) => (
-                              <button
-                                key={emoji || 'letter'}
-                                type="button"
-                                onClick={() => handleEmojiPick(emoji)}
-                                className={`flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border text-xs font-bold ${
-                                  avatarEmoji === emoji
-                                    ? 'border-[#0F3554] bg-white shadow-[0_1px_0_#0F3554]'
-                                    : 'border-transparent hover:bg-white/70'
-                                }`}
-                              >
-                                {emoji || avatarInitial}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                )}
 
                 {error && (
                   <div className="mb-3.5 rounded-2xl border-2 border-[#F06EAA]/40 bg-[#FDE3F0] p-3 text-xs font-bold text-[#9E245E] sm:text-sm">
@@ -465,6 +482,67 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
                 {activeTab === 'create' ? (
                   <form onSubmit={handleCreateOnline} className="space-y-3">
+                    <div>
+                      <p className="mb-1.5 text-[11px] font-extrabold tracking-wider text-[#1D4E78] uppercase">
+                        Como vai jogar?
+                      </p>
+                      <div className="grid grid-cols-2 gap-1.5 rounded-2xl border-2 border-[#0F3554]/12 bg-[#FCE4EC]/55 p-1">
+                        <button
+                          type="button"
+                          onClick={() => setCreateMode('online')}
+                          aria-pressed={createMode === 'online'}
+                          className={`press-tactile flex cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2 font-display text-xs font-bold ${
+                            createMode === 'online'
+                              ? 'border-2 border-[#0F3554] bg-[#FACB3D] text-[#0F3554] shadow-[0_2px_0_#0F3554]'
+                              : 'text-[#0F3554]/70 hover:text-[#0F3554]'
+                          }`}
+                        >
+                          <HugeiconsIcon
+                            icon={GlobalIcon}
+                            size={15}
+                            strokeWidth={2.3}
+                          />
+                          Jogar Online
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setCreateMode('tv')}
+                          aria-pressed={createMode === 'tv'}
+                          className={`press-tactile flex cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2 font-display text-xs font-bold ${
+                            createMode === 'tv'
+                              ? 'border-2 border-[#0F3554] bg-[#5EC4E8] text-[#0F3554] shadow-[0_2px_0_#0F3554]'
+                              : 'text-[#0F3554]/70 hover:text-[#0F3554]'
+                          }`}
+                        >
+                          <HugeiconsIcon
+                            icon={Tv01Icon}
+                            size={15}
+                            strokeWidth={2.3}
+                          />
+                          Modo Telão
+                        </button>
+                      </div>
+                    </div>
+
+                    {createMode === 'tv' && (
+                      <div className="rounded-2xl border-2 border-dashed border-[#5EC4E8] bg-[#DFF5FD]/70 p-3 text-xs font-bold text-[#1D4E78]">
+                        <p className="flex items-center gap-1.5 font-display text-sm text-[#0F3554]">
+                          <HugeiconsIcon
+                            icon={Tv01Icon}
+                            size={16}
+                            strokeWidth={2.4}
+                          />
+                          Este aparelho será só o telão
+                        </p>
+                        <p className="mt-1 leading-snug font-semibold">
+                          Ele cria a sala e exibe código/QR, cartas, debate e
+                          pódio em tela grande. Todos os jogadores entram pelo
+                          próprio aparelho (celular, tablet, PC...) — inclusive
+                          você, se for jogar.
+                        </p>
+                      </div>
+                    )}
+
                     <button
                       type="button"
                       onClick={() => {
@@ -500,17 +578,17 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       className="btn-party-primary flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl px-5 font-display text-base font-bold disabled:cursor-not-allowed disabled:opacity-55"
                     >
                       <HugeiconsIcon
-                        icon={AddCircleIcon}
+                        icon={createMode === 'tv' ? Tv01Icon : AddCircleIcon}
                         size={20}
                         strokeWidth={2.3}
                       />
-                      {loading ? 'Criando sala...' : 'Criar Sala Online'}
+                      {createButtonLabel}
                     </button>
 
                     {!isFirebaseConfigured && (
                       <p className="text-center text-[11px] font-bold text-[#1D4E78]/80">
                         Configure o Firebase no <code>.env.local</code> para
-                        salas online.
+                        salas online e o Modo Telão.
                       </p>
                     )}
                   </form>
@@ -649,23 +727,34 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 Regras em 30 segundos
               </p>
 
-              {/* Rules Mode Switcher: Online vs Passa o Celular */}
-              <div className="mt-4 grid grid-cols-2 gap-1.5 rounded-2xl border-2 border-[#0F3554]/12 bg-[#FCE4EC]/55 p-1">
+              {/* Rules Mode Switcher: Online vs Telão vs Passa o Celular */}
+              <div className="mt-4 grid grid-cols-3 gap-1.5 rounded-2xl border-2 border-[#0F3554]/12 bg-[#FCE4EC]/55 p-1">
                 <button
                   type="button"
                   onClick={() => setRulesTab('online')}
-                  className={`press-tactile cursor-pointer rounded-xl py-2 font-display text-xs font-bold ${
+                  className={`press-tactile cursor-pointer rounded-xl py-2 font-display text-[11px] font-bold sm:text-xs ${
                     rulesTab === 'online'
                       ? 'border-2 border-[#0F3554] bg-[#F06EAA] text-white shadow-[0_2px_0_#0F3554]'
                       : 'text-[#0F3554]/70 hover:text-[#0F3554]'
                   }`}
                 >
-                  Modo Online
+                  Online
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRulesTab('tv')}
+                  className={`press-tactile cursor-pointer rounded-xl py-2 font-display text-[11px] font-bold sm:text-xs ${
+                    rulesTab === 'tv'
+                      ? 'border-2 border-[#0F3554] bg-[#5EC4E8] text-[#0F3554] shadow-[0_2px_0_#0F3554]'
+                      : 'text-[#0F3554]/70 hover:text-[#0F3554]'
+                  }`}
+                >
+                  Modo Telão
                 </button>
                 <button
                   type="button"
                   onClick={() => setRulesTab('pass')}
-                  className={`press-tactile cursor-pointer rounded-xl py-2 font-display text-xs font-bold ${
+                  className={`press-tactile cursor-pointer rounded-xl py-2 font-display text-[11px] font-bold sm:text-xs ${
                     rulesTab === 'pass'
                       ? 'border-2 border-[#0F3554] bg-[#FACB3D] text-[#0F3554] shadow-[0_2px_0_#0F3554]'
                       : 'text-[#0F3554]/70 hover:text-[#0F3554]'
@@ -675,7 +764,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 </button>
               </div>
 
-              {rulesTab === 'online' ? (
+              {rulesTab === 'online' && (
                 <ol className="mt-4 space-y-3 text-sm font-semibold text-[#0F3554]/90">
                   <li className="flex gap-3">
                     <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border-2 border-[#0F3554] bg-[#F06EAA] font-display text-xs font-bold text-white">
@@ -720,7 +809,55 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     </span>
                   </li>
                 </ol>
-              ) : (
+              )}
+
+              {rulesTab === 'tv' && (
+                <ol className="mt-4 space-y-3 text-sm font-semibold text-[#0F3554]/90">
+                  <li className="flex gap-3">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border-2 border-[#0F3554] bg-[#5EC4E8] font-display text-xs font-bold text-[#0F3554]">
+                      1º
+                    </span>
+                    <span>
+                      Abra o jogo no <strong>notebook/TV</strong> e escolha{' '}
+                      <strong>Modo Telão</strong>. Esse aparelho vira apenas o
+                      telão da festa — ele não entra como jogador.
+                    </span>
+                  </li>
+                  <li className="flex gap-3">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border-2 border-[#0F3554] bg-[#B8D959] font-display text-xs font-bold text-[#0F3554]">
+                      2º
+                    </span>
+                    <span>
+                      O telão mostra o <strong>QR Code</strong> e o{' '}
+                      <strong>código da sala</strong> em tamanho gigante. Cada
+                      pessoa entra pelo próprio aparelho (celular, tablet ou PC)
+                      apontando a câmera ou digitando o código.
+                    </span>
+                  </li>
+                  <li className="flex gap-3">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border-2 border-[#0F3554] bg-[#F06EAA] font-display text-xs font-bold text-white">
+                      3º
+                    </span>
+                    <span>
+                      O telão conduz a partida: mostra quem é o Ranqueador, os
+                      temas, o debate ao vivo e a revelação — sem dar spoiler da
+                      ordem secreta.
+                    </span>
+                  </li>
+                  <li className="flex gap-3">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border-2 border-[#0F3554] bg-[#FACB3D] font-display text-xs font-bold text-[#0F3554]">
+                      4º
+                    </span>
+                    <span>
+                      Na revelação, o telão mostra cada posição e o pódio final.
+                      Os botões de começar, revelar e próxima rodada ficam no
+                      próprio telão.
+                    </span>
+                  </li>
+                </ol>
+              )}
+
+              {rulesTab === 'pass' && (
                 <ol className="mt-4 space-y-3 text-sm font-semibold text-[#0F3554]/90">
                   <li className="flex gap-3">
                     <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border-2 border-[#0F3554] bg-[#F06EAA] font-display text-xs font-bold text-white">

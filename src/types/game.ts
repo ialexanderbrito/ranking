@@ -11,6 +11,8 @@ export type ScoringMode = 'coop' | 'competitive';
 
 export type CardDrawMode = 'auto' | 'deck';
 
+export type RoomMode = 'online' | 'tv';
+
 export type GamePhase =
   'lobby' | 'ranking' | 'guessing' | 'revealing' | 'finished';
 
@@ -84,6 +86,7 @@ export interface RoundHistoryEntry {
 
 export interface RoomState {
   code: string;
+  mode?: RoomMode;
   password?: string;
   isPassAndPlay?: boolean;
   phase: GamePhase;

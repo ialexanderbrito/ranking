@@ -72,7 +72,7 @@ type StoredRoomState = Omit<
 
 interface StoredRoom {
   state: StoredRoomState;
-  players: Record<string, StoredPlayer>;
+  players?: Record<string, StoredPlayer>;
   activity?: {
     groupGuess?: string[];
     guesses?: Record<string, PlayerGuess>;
@@ -125,9 +125,9 @@ function fromStoredRoom(value: unknown): RoomState | null {
   if (!value || typeof value !== 'object') return null;
 
   const stored = value as Partial<StoredRoom>;
-  if (!stored.state || !stored.players) return null;
+  if (!stored.state) return null;
 
-  const players = Object.values(stored.players)
+  const players = Object.values(stored.players ?? {})
     .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
     .map(({ order: _order, ...player }) => player);
 
@@ -142,7 +142,6 @@ function fromStoredRoom(value: unknown): RoomState | null {
         guesses: stored.activity?.guesses ?? {},
       }
     : null;
-
   const history = state.history ?? [];
   const historyCardIds = history.flatMap((entry) =>
     (entry.cards ?? []).map((card) => card.id),
@@ -457,6 +456,118 @@ export function useGameRoom() {
     [subscribeToRoom],
   );
 
+  // Criar sala no Modo Telão (o notebook/TV vira apenas o telão; jogadores entram pelo próprio aparelho)
+  const createTvRoom = useCallback(
+    async (password = '') => {
+      setError(null);
+      setPasswordRequired(false);
+      if (!isFirebaseConfigured || !realtimeDb) {
+        setError(
+          'O Modo Telão precisa do Firebase configurado para receber os aparelhos dos jogadores.',
+        );
+        return;
+      }
+      setLoading(true);
+      setIsDemoMode(false);
+
+      try {
+        const uid = await ensureAnonymousAuth();
+        setPlayerId(uid);
+
+        const code = generateRoomCode();
+        const now = Date.now();
+        const cleanPassword = password.trim().slice(0, 32);
+        const newRoom: RoomState = {
+          code,
+          mode: 'tv',
+          ...(cleanPassword ? { password: cleanPassword } : {}),
+          phase: 'lobby',
+          hostId: uid,
+          config: { ...DEFAULT_CONFIG },
+          players: [],
+          usedCardIds: [],
+          teamScore: 0,
+          teamMaxScore: 0,
+          currentRound: null,
+          history: [],
+          createdAt: now,
+          updatedAt: now,
+        };
+
+        const created = await runTransaction(
+          ref(realtimeDb, `rooms/${code}`),
+          (current) => (current === null ? toStoredRoom(newRoom) : undefined),
+        );
+        if (!created.committed) {
+          throw new Error('O código da sala já está em uso.');
+        }
+        subscribeToRoom(code);
+      } catch (err) {
+        console.error(err);
+        const errCode =
+          err && typeof err === 'object' && 'code' in err
+            ? String((err as { code: unknown }).code)
+            : '';
+        const detail = err instanceof Error ? err.message : '';
+        setError(
+          errCode
+            ? `Não foi possível criar o telão (${errCode}). Verifique sua conexão.`
+            : detail ||
+                'Não foi possível criar o telão. Verifique sua conexão.',
+        );
+      } finally {
+        setLoading(false);
+      }
+    },
+    [subscribeToRoom],
+  );
+
+  // Reconecta o próprio telão (ex.: após recarregar a página em /tv/CODIGO)
+  const resumeTvRoom = useCallback(
+    async (roomCode: string) => {
+      setError(null);
+      setPasswordRequired(false);
+      if (!isFirebaseConfigured || !realtimeDb) {
+        setError('O Modo Telão precisa do Firebase configurado.');
+        return false;
+      }
+      const code = roomCode.trim().toUpperCase();
+      if (!code || code.length < 4) return false;
+
+      setLoading(true);
+      setIsDemoMode(false);
+      try {
+        const uid = await ensureAnonymousAuth();
+        const snap = await get(ref(realtimeDb, `rooms/${code}`));
+        if (!snap.exists()) {
+          setError(`Sala "${code}" não encontrada.`);
+          return false;
+        }
+        const data = fromStoredRoom(snap.val());
+        if (!data || data.mode !== 'tv') {
+          setError('Esta sala não está no Modo Telão.');
+          return false;
+        }
+        if (data.hostId !== uid) {
+          setError(
+            'Somente o telão que criou esta sala pode exibi-la neste dispositivo.',
+          );
+          return false;
+        }
+        setPlayerId(uid);
+        subscribeToRoom(code);
+        return true;
+      } catch (err) {
+        console.error(err);
+        setError('Não foi possível reconectar ao telão. Tente novamente.');
+        return false;
+      } finally {
+        setLoading(false);
+      }
+    },
+    [subscribeToRoom],
+  );
+
   // Criar sala Presencial ("Passa o Celular" — 1 dispositivo só)
   const createPassAndPlayRoom = useCallback(
     async (profileInput: PlayerProfile | string) => {
@@ -632,8 +743,9 @@ export function useGameRoom() {
     const database = realtimeDb;
     if (room && !isLocalRoom && database && playerId) {
       try {
+        const isTvHost = room.mode === 'tv' && room.hostId === playerId;
         const remaining = room.players.filter((p) => p.id !== playerId);
-        if (remaining.length === 0 && room.hostId === playerId) {
+        if (isTvHost || (remaining.length === 0 && room.hostId === playerId)) {
           await remove(ref(database, `rooms/${room.code}`));
         } else if (remaining.length !== room.players.length) {
           const nextHostId =
@@ -869,6 +981,7 @@ export function useGameRoom() {
     const rankerIndex = (nextRoundNumber - 1) % room.players.length;
     const ranker = room.players[rankerIndex];
     const usesDeckPicker = room.config.drawMode === 'deck';
+
     const nextRound: RoundState = {
       number: nextRoundNumber,
       rankerId: ranker.id,
@@ -1297,6 +1410,8 @@ export function useGameRoom() {
     error,
     passwordRequired,
     createRoom,
+    createTvRoom,
+    resumeTvRoom,
     createPassAndPlayRoom,
     joinRoom,
     leaveRoom,

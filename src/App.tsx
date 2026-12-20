@@ -7,11 +7,13 @@ import { LoadingScreen } from '@/components/LoadingScreen';
 import { LobbyScreen } from '@/components/LobbyScreen';
 import { NotFoundScreen } from '@/components/NotFoundScreen';
 import { PartyBackground } from '@/components/PartyBackground';
+import { TvScreen } from '@/components/TvScreen';
 import { useGameRoom } from '@/hooks/useGameRoom';
 
 type AppRoute =
   | { type: 'home' }
   | { type: 'invite'; code: string }
+  | { type: 'tv'; code: string }
   | { type: 'not-found'; pathname: string };
 
 function parseRoute(pathname: string): AppRoute {
@@ -22,6 +24,11 @@ function parseRoute(pathname: string): AppRoute {
   const inviteMatch = pathname.match(/^\/r\/([A-Za-z0-9]{4,6})\/?$/);
   if (inviteMatch) {
     return { type: 'invite', code: inviteMatch[1].toUpperCase() };
+  }
+
+  const tvMatch = pathname.match(/^\/tv\/([A-Za-z0-9]{4,6})\/?$/);
+  if (tvMatch) {
+    return { type: 'tv', code: tvMatch[1].toUpperCase() };
   }
 
   return { type: 'not-found', pathname };
@@ -40,6 +47,8 @@ export function App() {
     error,
     passwordRequired,
     createRoom,
+    createTvRoom,
+    resumeTvRoom,
     createPassAndPlayRoom,
     joinRoom,
     leaveRoom,
@@ -51,6 +60,7 @@ export function App() {
     transferHost,
     updateConfig,
     startNextRound,
+    completeDeckPick,
     replaceThemeCard,
     skipCurrentRanker,
     submitSecretRanking,
@@ -91,21 +101,35 @@ export function App() {
     await deleteRoom();
   };
 
+  const isTvDisplay = Boolean(room && room.mode === 'tv' && isHost);
+
   useEffect(() => {
     if (room?.code && !isDemoMode) {
-      const targetPath = `/r/${room.code}`;
+      const targetPath =
+        room.mode === 'tv' && room.hostId === playerId
+          ? `/tv/${room.code}`
+          : `/r/${room.code}`;
       if (window.location.pathname !== targetPath) {
         window.history.replaceState(null, '', targetPath);
       }
     }
-  }, [room?.code, isDemoMode]);
+  }, [room?.code, room?.mode, room?.hostId, playerId, isDemoMode]);
 
   const route = parseRoute(pathname);
+  const tvRouteCode = route.type === 'tv' ? route.code : null;
+
+  useEffect(() => {
+    if (!room && tvRouteCode) {
+      void resumeTvRoom(tvRouteCode);
+    }
+  }, [room, tvRouteCode, resumeTvRoom]);
 
   useEffect(() => {
     if (!room) {
       if (route.type === 'invite') {
         document.title = `Entrar na Sala ${route.code} — O Jogo do Ranking`;
+      } else if (route.type === 'tv') {
+        document.title = `Telão ${route.code} — O Jogo do Ranking`;
       } else if (route.type === 'not-found') {
         document.title = 'Página não encontrada — O Jogo do Ranking';
       } else {
@@ -115,9 +139,13 @@ export function App() {
     }
 
     if (room.phase === 'lobby') {
-      document.title = room.isPassAndPlay
-        ? 'Passa o Celular — O Jogo do Ranking'
-        : `Sala ${room.code} — O Jogo do Ranking`;
+      if (isTvDisplay) {
+        document.title = `Telão ${room.code} — O Jogo do Ranking`;
+      } else {
+        document.title = room.isPassAndPlay
+          ? 'Passa o Celular — O Jogo do Ranking'
+          : `Sala ${room.code} — O Jogo do Ranking`;
+      }
       return;
     }
 
@@ -127,9 +155,11 @@ export function App() {
     }
 
     if (room.currentRound) {
-      document.title = `Rodada ${room.currentRound.number}/${totalRounds} — O Jogo do Ranking`;
+      document.title = isTvDisplay
+        ? `Telão · Rodada ${room.currentRound.number}/${totalRounds} — O Jogo do Ranking`
+        : `Rodada ${room.currentRound.number}/${totalRounds} — O Jogo do Ranking`;
     }
-  }, [room, route, totalRounds]);
+  }, [room, route, totalRounds, isTvDisplay]);
 
   const renderContent = () => {
     if (!room) {
@@ -151,6 +181,47 @@ export function App() {
           <NotFoundScreen pathname={route.pathname} onGoHome={navigateToHome} />
         );
       }
+      if (route.type === 'tv') {
+        return (
+          <div className="safe-screen mx-auto flex min-h-dvh w-full max-w-2xl flex-col items-center justify-center px-4 py-10 text-center">
+            <div className="ranking-panel w-full rounded-[2rem] p-7 sm:p-9">
+              <span className="inline-flex items-center rounded-full border-2 border-[#0F3554] bg-[#5EC4E8] px-3 py-1 font-display text-xs font-bold text-[#0F3554] shadow-[0_2px_0_#0F3554]">
+                MODO TELÃO
+              </span>
+              <h1 className="mt-4 font-display text-3xl font-bold text-[#0F3554]">
+                Telão {route.code}
+              </h1>
+              <p className="mt-2 text-sm font-semibold text-[#1D4E78]/85">
+                {loading || !error
+                  ? 'Reconectando este aparelho ao telão da sala...'
+                  : 'Não foi possível reconectar ao telão neste navegador. Use o mesmo aparelho/navegador que criou a sala, ou crie um novo telão.'}
+              </p>
+              {error && (
+                <div className="mt-4 rounded-2xl border-2 border-[#F06EAA]/40 bg-[#FDE3F0] p-3 text-xs font-bold text-[#9E245E] sm:text-sm">
+                  {error}
+                </div>
+              )}
+              <div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => void resumeTvRoom(route.code)}
+                  className="btn-party-primary inline-flex h-12 cursor-pointer items-center justify-center rounded-2xl px-6 font-display text-sm font-bold disabled:cursor-not-allowed disabled:opacity-55"
+                >
+                  Tentar novamente
+                </button>
+                <button
+                  type="button"
+                  onClick={navigateToHome}
+                  className="btn-party-white inline-flex h-12 cursor-pointer items-center justify-center rounded-2xl px-6 font-display text-sm font-bold"
+                >
+                  Voltar ao início
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      }
       return (
         <HomeScreen
           isFirebaseConfigured={isFirebaseConfigured}
@@ -158,8 +229,28 @@ export function App() {
           error={error}
           passwordRequired={passwordRequired}
           onCreateRoom={createRoom}
+          onCreateTvRoom={createTvRoom}
           onCreatePassAndPlay={createPassAndPlayRoom}
           onJoinRoom={joinRoom}
+        />
+      );
+    }
+
+    if (isTvDisplay) {
+      return (
+        <TvScreen
+          room={room}
+          totalRounds={totalRounds}
+          onUpdateConfig={updateConfig}
+          onKickPlayer={kickPlayer}
+          onStartGame={startNextRound}
+          onSkipCurrentRanker={skipCurrentRanker}
+          onStartReveal={startReveal}
+          onRevealPosition={revealPosition}
+          onRevealAllPositions={revealAllPositions}
+          onNextRound={startNextRound}
+          onRestart={restartGame}
+          onLeave={handleLeaveRoom}
         />
       );
     }
@@ -192,6 +283,7 @@ export function App() {
         isRanker={isRanker}
         totalRounds={totalRounds}
         onReplaceThemeCard={replaceThemeCard}
+        onCompleteDeckPick={completeDeckPick}
         onSkipCurrentRanker={skipCurrentRanker}
         onSubmitSecretRanking={submitSecretRanking}
         onUpdateGroupGuess={updateGroupGuess}
@@ -207,17 +299,20 @@ export function App() {
     );
   };
 
+  let loadingMessage = 'Preparando O Jogo do Ranking...';
+  if (route.type === 'invite') {
+    loadingMessage = `Entrando na sala ${route.code}...`;
+  } else if (route.type === 'tv') {
+    loadingMessage = `Reconectando ao telão ${route.code}...`;
+  }
+
   return (
     <>
       <PartyBackground />
       {loading && (
         <LoadingScreen
           overlay
-          message={
-            route.type === 'invite'
-              ? `Entrando na sala ${route.code}...`
-              : 'Preparando O Jogo do Ranking...'
-          }
+          message={loadingMessage}
           subtitle="Conectando à mesa em tempo real"
         />
       )}

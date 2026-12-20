@@ -6,7 +6,7 @@
       "$roomCode": {
         ".read": "auth != null && $roomCode.matches(/^[A-Z0-9]{4,6}$/) && (!data.exists() || data.child('state/phase').val() == 'lobby' || data.child('state/hostId').val() == auth.uid || data.child('players').child(auth.uid).exists())",
         ".write": "auth != null && $roomCode.matches(/^[A-Z0-9]{4,6}$/) && ((!data.exists() && newData.child('state/hostId').val() == auth.uid) || (data.exists() && data.child('state/hostId').val() == auth.uid && !newData.exists()))",
-        ".validate": "newData.hasChildren(['state', 'players'])",
+        ".validate": "newData.hasChildren(['state']) && (newData.child('players').exists() || newData.child('state/mode').val() == 'tv')",
         "state": {
           ".write": "auth != null && (data.parent().child('state/hostId').val() == auth.uid || data.parent().child('state/currentRound/rankerId').val() == auth.uid)",
           ".validate": "newData.hasChildren(['code', 'phase', 'hostId', 'config', 'teamScore', 'teamMaxScore', 'createdAt', 'updatedAt']) && newData.child('code').val() == $roomCode && newData.child('phase').val().matches(/^(lobby|ranking|guessing|revealing|finished)$/)",

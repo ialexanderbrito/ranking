@@ -125,6 +125,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   );
 
   const isPassAndPlay = Boolean(room.isPassAndPlay);
+  const isTvMode = room.mode === 'tv';
   const isLocalOnly = isDemoMode || isPassAndPlay;
   const canAddPlayer = !isLocalOnly || room.players.length < 10;
   const customCards = useMemo(
@@ -250,6 +251,8 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   let modeSubtitle = 'A ordem dos avatares define quem ranqueia primeiro';
   if (isPassAndPlay) {
     modeSubtitle = 'Modo presencial — 1 aparelho passando pela mesa';
+  } else if (isTvMode) {
+    modeSubtitle = 'Modo Telão — o notebook/TV conduz a partida';
   } else if (isDemoMode) {
     modeSubtitle = 'Teste o ritmo do jogo com bots na mesa';
   }
@@ -279,6 +282,11 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             <span className="inline-flex items-center gap-1 rounded-full border-2 border-[#0F3554] bg-[#FACB3D] px-2.5 py-0.5 font-display text-[11px] font-bold text-[#0F3554] shadow-[0_2px_0_#0F3554]">
               <HugeiconsIcon icon={UserGroupIcon} size={12} strokeWidth={2.5} />
               PASSA O CELULAR
+            </span>
+          )}
+          {isTvMode && !isPassAndPlay && (
+            <span className="inline-flex items-center gap-1 rounded-full border-2 border-[#0F3554] bg-[#F06EAA] px-2.5 py-0.5 font-display text-[11px] font-bold text-white shadow-[0_2px_0_#0F3554]">
+              TELÃO
             </span>
           )}
           {isDemoMode && !isPassAndPlay && (
@@ -1127,7 +1135,9 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             <div className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#FDE3F0] px-4 font-display text-xs font-bold text-[#9E245E] sm:flex-1 sm:text-sm">
               <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[#F06EAA]" />
               <span className="truncate">
-                Aguardando {hostPlayer?.name ?? 'o Host'} iniciar...
+                Aguardando{' '}
+                {hostPlayer?.name ?? (isTvMode ? 'o Telão' : 'o Host')}{' '}
+                iniciar...
               </span>
             </div>
           )}
