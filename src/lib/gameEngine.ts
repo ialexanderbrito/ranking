@@ -25,7 +25,7 @@ export function generateRoomCode(length = 5): string {
 }
 
 const RECENT_CARDS_STORAGE_KEY = 'ranking_recent_cards_v1';
-const MAX_RECENT_CARDS = 90;
+const MAX_RECENT_CARDS = 300;
 
 function randomIndex(maxExclusive: number): number {
   if (maxExclusive <= 1) return 0;
@@ -108,39 +108,54 @@ export function drawFiveCards(
   selectedDecks: DeckId[],
   usedCardIds: string[],
   customCards: string[] = [],
-): { cards: ThemeCard[]; resetUsed: boolean } {
+): { cards: ThemeCard[]; usedCardIds: string[] } {
   const pool = buildCardPool(selectedDecks, customCards);
-  const usedSet = new Set(usedCardIds);
+  const poolById = new Map(pool.map((card) => [card.id, card]));
+  // Keep only cards that still belong to the selected pool, preserving draw
+  // order (oldest first) and removing duplicates so rotations can reuse the
+  // least-recent cards safely.
+  const used = Array.from(
+    new Set(usedCardIds.filter((id) => poolById.has(id))),
+  );
+  const usedSet = new Set(used);
   const recentSet = new Set(loadRecentCardIds());
 
-  // 1. Prefer cards unseen both in this room AND in recent sessions on this device
-  const freshAndUnseen = pool.filter(
-    (c) => !usedSet.has(c.id) && !recentSet.has(c.id),
-  );
-  if (freshAndUnseen.length >= 5) {
-    const picked = shuffleArray(freshAndUnseen).slice(0, 5);
-    recordRecentCardIds(picked.map((c) => c.id));
-    return { cards: picked, resetUsed: false };
-  }
+  const unseen = pool.filter((card) => !usedSet.has(card.id));
 
-  // 2. Fallback to cards unused in this room (prioritizing unseen ones first)
-  const availableInRoom = pool.filter((c) => !usedSet.has(c.id));
-  if (availableInRoom.length >= 5) {
-    const unseenPart = shuffleArray(freshAndUnseen);
-    const seenPart = shuffleArray(
-      availableInRoom.filter((c) => recentSet.has(c.id)),
+  if (unseen.length >= 5) {
+    // Prefer cards not seen in recent sessions on this device, then shuffle.
+    const freshFirst = shuffleArray(
+      unseen.filter((card) => !recentSet.has(card.id)),
     );
-    const picked = shuffleArray([...unseenPart, ...seenPart].slice(0, 5));
-    recordRecentCardIds(picked.map((c) => c.id));
-    return { cards: picked, resetUsed: false };
+    const seenLater = shuffleArray(
+      unseen.filter((card) => recentSet.has(card.id)),
+    );
+    const picked = [...freshFirst, ...seenLater].slice(0, 5);
+    recordRecentCardIds(picked.map((card) => card.id));
+    return {
+      cards: picked,
+      usedCardIds: [...used, ...picked.map((card) => card.id)],
+    };
   }
 
-  // 3. Entire room pool exhausted: reshuffle all cards, preferring least-recent
-  const notRecent = shuffleArray(pool.filter((c) => !recentSet.has(c.id)));
-  const recent = shuffleArray(pool.filter((c) => recentSet.has(c.id)));
-  const picked = shuffleArray([...notRecent, ...recent].slice(0, 5));
-  recordRecentCardIds(picked.map((c) => c.id));
-  return { cards: picked, resetUsed: true };
+  // Pool exhausted for this cycle: use every remaining unseen card first and
+  // then bring back the oldest-used cards (LRU), so no theme repeats before
+  // the whole deck pool has been played.
+  const need = 5 - unseen.length;
+  const reuseIds = used.slice(0, need);
+  const reuseSet = new Set(reuseIds);
+  const reusedCards = reuseIds
+    .map((id) => poolById.get(id))
+    .filter((card): card is ThemeCard => Boolean(card));
+  const picked = shuffleArray([...shuffleArray(unseen), ...reusedCards]);
+  recordRecentCardIds(picked.map((card) => card.id));
+  return {
+    cards: picked,
+    usedCardIds: [
+      ...used.filter((id) => !reuseSet.has(id)),
+      ...picked.map((card) => card.id),
+    ],
+  };
 }
 
 export function drawReplacementCard(
@@ -150,31 +165,33 @@ export function drawReplacementCard(
   customCards: string[] = [],
 ): ThemeCard | null {
   const pool = buildCardPool(selectedDecks, customCards);
-  const blocked = new Set([...usedCardIds, ...currentCardIds]);
+  const poolById = new Map(pool.map((card) => [card.id, card]));
+  const used = Array.from(
+    new Set(usedCardIds.filter((id) => poolById.has(id))),
+  );
+  const blocked = new Set([...used, ...currentCardIds]);
   const recentSet = new Set(loadRecentCardIds());
 
-  const freshUnseen = pool.filter(
-    (c) => !blocked.has(c.id) && !recentSet.has(c.id),
-  );
-  if (freshUnseen.length > 0) {
-    const chosen = shuffleArray(freshUnseen)[0];
-    recordRecentCardIds([chosen.id]);
-    return chosen;
-  }
-
-  const fresh = pool.filter((c) => !blocked.has(c.id));
+  const fresh = pool.filter((card) => !blocked.has(card.id));
   if (fresh.length > 0) {
-    const chosen = shuffleArray(fresh)[0];
+    const unseenFresh = fresh.filter((card) => !recentSet.has(card.id));
+    const chosen = shuffleArray(
+      unseenFresh.length > 0 ? unseenFresh : fresh,
+    )[0];
     recordRecentCardIds([chosen.id]);
     return chosen;
   }
 
+  // Pool exhausted: bring back the least-recently used card that is not in the
+  // current round.
   const currentSet = new Set(currentCardIds);
-  const fallback = pool.filter((c) => !currentSet.has(c.id));
-  if (fallback.length > 0) {
-    const chosen = shuffleArray(fallback)[0];
-    recordRecentCardIds([chosen.id]);
-    return chosen;
+  const fallbackId = used.find((id) => !currentSet.has(id));
+  if (fallbackId) {
+    const chosen = poolById.get(fallbackId);
+    if (chosen) {
+      recordRecentCardIds([chosen.id]);
+      return chosen;
+    }
   }
   return null;
 }

@@ -142,6 +142,16 @@ function fromStoredRoom(value: unknown): RoomState | null {
       }
     : null;
 
+  const history = state.history ?? [];
+  const historyCardIds = history.flatMap((entry) =>
+    (entry.cards ?? []).map((card) => card.id),
+  );
+  const storedUsedIds = state.usedCardIds ?? [];
+  const usedCardIds =
+    storedUsedIds.length > 0
+      ? storedUsedIds
+      : Array.from(new Set(historyCardIds));
+
   return {
     ...state,
     config: {
@@ -149,8 +159,8 @@ function fromStoredRoom(value: unknown): RoomState | null {
       customCards: state.config.customCards ?? [],
     },
     players,
-    usedCardIds: state.usedCardIds ?? [],
-    history: state.history ?? [],
+    usedCardIds,
+    history,
     currentRound,
   };
 }
@@ -849,18 +859,13 @@ export function useGameRoom() {
       return;
     }
 
-    const { cards, resetUsed } = drawFiveCards(
+    const { cards, usedCardIds: nextUsed } = drawFiveCards(
       room.config.decks,
       room.usedCardIds,
       room.config.customCards,
     );
     const rankerIndex = (nextRoundNumber - 1) % room.players.length;
     const ranker = room.players[rankerIndex];
-
-    const nextUsed = resetUsed
-      ? cards.map((c) => c.id)
-      : [...room.usedCardIds, ...cards.map((c) => c.id)];
-
     const nextRound: RoundState = {
       number: nextRoundNumber,
       rankerId: ranker.id,
@@ -913,7 +918,10 @@ export function useGameRoom() {
 
       await persistRoom({
         ...room,
-        usedCardIds: [...room.usedCardIds, replacement.id],
+        usedCardIds: [
+          ...room.usedCardIds.filter((id) => id !== replacement.id),
+          replacement.id,
+        ],
         currentRound: {
           ...room.currentRound,
           cards: nextCards,
@@ -936,14 +944,11 @@ export function useGameRoom() {
     );
     const nextRanker = room.players[(currentIdx + 1) % room.players.length];
 
-    const { cards, resetUsed } = drawFiveCards(
+    const { cards, usedCardIds: nextUsed } = drawFiveCards(
       room.config.decks,
       room.usedCardIds,
       room.config.customCards,
     );
-    const nextUsed = resetUsed
-      ? cards.map((c) => c.id)
-      : [...room.usedCardIds, ...cards.map((c) => c.id)];
 
     await persistRoom({
       ...room,
