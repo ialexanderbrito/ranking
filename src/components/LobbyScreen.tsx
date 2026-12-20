@@ -109,15 +109,8 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   const [streamerMode, setStreamerMode] = useState(
     () => loadPlayerPrefs().streamerMode,
   );
-  const [drawMode, setDrawMode] = useState<CardDrawMode>(
-    () => loadPlayerPrefs().drawMode,
-  );
+  const drawMode: CardDrawMode = room.config.drawMode ?? 'deck';
   const [localPlayerName, setLocalPlayerName] = useState('');
-
-  const updateDrawMode = (next: CardDrawMode) => {
-    setDrawMode(next);
-    savePlayerPrefs({ drawMode: next });
-  };
 
   const toggleStreamerMode = () => {
     setStreamerMode((prev) => {
@@ -1040,8 +1033,9 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                 <div className="grid grid-cols-2 gap-1.5 rounded-2xl border-2 border-[#0F3554]/12 bg-[#FCE4EC]/50 p-1">
                   <button
                     type="button"
-                    onClick={() => updateDrawMode('deck')}
-                    className={`press-tactile flex cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2 font-display text-xs font-bold ${
+                    disabled={!isHost}
+                    onClick={() => onUpdateConfig({ drawMode: 'deck' })}
+                    className={`press-tactile flex cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2 font-display text-xs font-bold disabled:cursor-default ${
                       drawMode === 'deck'
                         ? 'border-2 border-[#0F3554] bg-[#B8D959] text-[#0F3554] shadow-[0_2px_0_#0F3554]'
                         : 'text-[#0F3554]/70 hover:text-[#0F3554]'
@@ -1056,8 +1050,9 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                   </button>
                   <button
                     type="button"
-                    onClick={() => updateDrawMode('auto')}
-                    className={`press-tactile flex cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2 font-display text-xs font-bold ${
+                    disabled={!isHost}
+                    onClick={() => onUpdateConfig({ drawMode: 'auto' })}
+                    className={`press-tactile flex cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2 font-display text-xs font-bold disabled:cursor-default ${
                       drawMode === 'auto'
                         ? 'border-2 border-[#0F3554] bg-white text-[#0F3554] shadow-[0_2px_0_#0F3554]'
                         : 'text-[#0F3554]/70 hover:text-[#0F3554]'

@@ -68,6 +68,7 @@ interface GameTableProps {
   isRanker: boolean;
   totalRounds: number;
   onReplaceThemeCard: (cardId: string) => void;
+  onCompleteDeckPick: () => void;
   onSkipCurrentRanker: () => void;
   onSubmitSecretRanking: (order: string[]) => void;
   onUpdateGroupGuess: (order: string[]) => void;
@@ -88,6 +89,7 @@ export const GameTable: React.FC<GameTableProps> = ({
   isRanker,
   totalRounds,
   onReplaceThemeCard,
+  onCompleteDeckPick,
   onSkipCurrentRanker,
   onSubmitSecretRanking,
   onUpdateGroupGuess,
@@ -104,7 +106,7 @@ export const GameTable: React.FC<GameTableProps> = ({
   const [streamerMode, setStreamerMode] = useState(
     () => loadPlayerPrefs().streamerMode,
   );
-  const [drawMode] = useState(() => loadPlayerPrefs().drawMode);
+  const drawMode = room.config.drawMode ?? 'deck';
   const [streamerPeekKey, setStreamerPeekKey] = useState('');
   const [showSecretPreview, setShowSecretPreview] = useState(false);
   const [showMulliganPicker, setShowMulliganPicker] = useState(false);
@@ -215,6 +217,7 @@ export const GameTable: React.FC<GameTableProps> = ({
     !showPassCurtain &&
     isRanker &&
     drawMode === 'deck' &&
+    round.cardsPicked === false &&
     deckPickedRoundKey !== roundKey,
   );
 
@@ -541,7 +544,10 @@ export const GameTable: React.FC<GameTableProps> = ({
               rankerName={ranker?.name}
               isPassAndPlay={isPassAndPlay}
               onCardTap={() => gameSounds.playCardTap(muted)}
-              onComplete={() => setDeckPickedRoundKey(roundKey)}
+              onComplete={() => {
+                setDeckPickedRoundKey(roundKey);
+                onCompleteDeckPick();
+              }}
             />
           )}
 
@@ -672,53 +678,90 @@ export const GameTable: React.FC<GameTableProps> = ({
               </div>
 
               <h2 className="font-display text-2xl font-bold text-[#0F3554]">
-                {ranker?.name} está montando o ranking...
+                {round.cardsPicked === false
+                  ? `${ranker?.name} está puxando as cartas do baralho...`
+                  : `${ranker?.name} está montando o ranking...`}
               </h2>
               <p className="mt-1 text-sm font-semibold text-[#1D4E78]/85">
-                Já vão debatendo os 5 temas desta rodada. Qual será o{' '}
-                <strong className="text-[#C94483]">1º lugar</strong> e o{' '}
-                <strong className="text-[#B88700]">5º lugar</strong>?
+                {round.cardsPicked === false ? (
+                  <>
+                    Os 5 temas desta rodada aparecem aqui assim que{' '}
+                    <strong className="text-[#C94483]">{ranker?.name}</strong>{' '}
+                    terminar de puxar o baralho.
+                  </>
+                ) : (
+                  <>
+                    Já vão debatendo os 5 temas desta rodada. Qual será o{' '}
+                    <strong className="text-[#C94483]">1º lugar</strong> e o{' '}
+                    <strong className="text-[#B88700]">5º lugar</strong>?
+                  </>
+                )}
               </p>
 
-              {/* 5 Secret Face-Down Cards Row (matching Image 2 top strip) */}
-              <div className="mt-5 hidden grid-cols-5 gap-2.5 rounded-2xl bg-[#FCE4EC]/65 p-3 sm:grid">
-                {PODIUM_META.map((slot) => (
-                  <div
-                    key={slot.rank}
-                    className="ranking-card-back flex h-20 items-center justify-center rounded-xl px-1.5"
-                  >
-                    <RankingLogo size="xs" />
-                  </div>
-                ))}
-              </div>
-
-              {/* 5 Theme Cards in official 3 + 2 tabletop layout (matching Image 2) */}
-              <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-6">
-                {round.cards.map((card, idx) => {
-                  const colClassByIndex = [
-                    'sm:col-span-2',
-                    'sm:col-span-2',
-                    'sm:col-span-2',
-                    'sm:col-span-2 sm:col-start-2',
-                    'sm:col-span-2 sm:col-start-4',
-                  ];
-                  return (
+              {round.cardsPicked === false ? (
+                <div className="mt-6 grid grid-cols-3 gap-2.5 sm:grid-cols-5">
+                  {PODIUM_META.map((slot, idx) => (
                     <motion.div
-                      key={card.id}
-                      initial={{ opacity: 0, scale: 0.95, y: 8 }}
-                      animate={{ opacity: 1, scale: 1, y: 0 }}
+                      key={slot.rank}
+                      animate={{ y: [0, -4, 0] }}
                       transition={{
-                        delay: idx * 0.05,
-                        duration: 0.25,
-                        ease: [0.23, 1, 0.32, 1],
+                        duration: 1.4,
+                        repeat: Infinity,
+                        delay: idx * 0.08,
+                        ease: 'easeInOut',
                       }}
-                      className={colClassByIndex[idx] ?? 'sm:col-span-2'}
+                      className="ranking-card-back flex h-24 flex-col items-center justify-center gap-1.5 rounded-xl px-1.5 sm:h-28"
                     >
-                      <ThemeCardView card={card} />
+                      <RankingLogo size="xs" />
+                      <span className="rounded-full bg-white/80 px-2 py-0.5 font-display text-[10px] font-bold text-[#0F3554]">
+                        {slot.rank}
+                      </span>
                     </motion.div>
-                  );
-                })}
-              </div>
+                  ))}
+                </div>
+              ) : (
+                <>
+                  {/* 5 Secret Face-Down Cards Row (matching Image 2 top strip) */}
+                  <div className="mt-5 hidden grid-cols-5 gap-2.5 rounded-2xl bg-[#FCE4EC]/65 p-3 sm:grid">
+                    {PODIUM_META.map((slot) => (
+                      <div
+                        key={slot.rank}
+                        className="ranking-card-back flex h-20 items-center justify-center rounded-xl px-1.5"
+                      >
+                        <RankingLogo size="xs" />
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* 5 Theme Cards in official 3 + 2 tabletop layout (matching Image 2) */}
+                  <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-6">
+                    {round.cards.map((card, idx) => {
+                      const colClassByIndex = [
+                        'sm:col-span-2',
+                        'sm:col-span-2',
+                        'sm:col-span-2',
+                        'sm:col-span-2 sm:col-start-2',
+                        'sm:col-span-2 sm:col-start-4',
+                      ];
+                      return (
+                        <motion.div
+                          key={card.id}
+                          initial={{ opacity: 0, scale: 0.95, y: 8 }}
+                          animate={{ opacity: 1, scale: 1, y: 0 }}
+                          transition={{
+                            delay: idx * 0.05,
+                            duration: 0.25,
+                            ease: [0.23, 1, 0.32, 1],
+                          }}
+                          className={colClassByIndex[idx] ?? 'sm:col-span-2'}
+                        >
+                          <ThemeCardView card={card} />
+                        </motion.div>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
 
               <div className="mt-6 flex flex-col items-center gap-3">
                 <div className="inline-flex items-center gap-2 rounded-full bg-[#FDE3F0] px-4 py-2 text-xs font-extrabold text-[#9E245E]">

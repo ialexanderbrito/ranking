@@ -43,6 +43,7 @@ export interface RoomConfig {
   decks: DeckId[];
   customCards?: string[];
   scoringMode: ScoringMode;
+  drawMode: CardDrawMode;
   maxRounds: number; // 0 = 1 rodada por jogador, ou 4 | 6 | 8 | 10 | custom
   timerSeconds: number; // 0 = sem timer, 60 | 90 | 120
 }
@@ -57,6 +58,7 @@ export interface RoundState {
   number: number;
   rankerId: string;
   cards: ThemeCard[]; // Always 5 cards
+  cardsPicked?: boolean; // false while ranker still pulling cards from the deck
   secretOrder: string[]; // 5 card IDs once ranker locks in
   groupGuess: string[]; // Shared consensus order in coop mode
   guesses: Record<string, PlayerGuess>; // Individual guesses in competitive mode

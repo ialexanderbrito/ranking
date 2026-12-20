@@ -39,6 +39,7 @@ const DEFAULT_CONFIG: RoomConfig = {
   decks: ['classico', 'quebra_gelo', 'polemico', 'comidas_roles'],
   customCards: [],
   scoringMode: 'coop',
+  drawMode: 'deck',
   maxRounds: 0, // 0 = 1 rodada por jogador
   timerSeconds: 0,
 };
@@ -156,6 +157,7 @@ function fromStoredRoom(value: unknown): RoomState | null {
     ...state,
     config: {
       ...state.config,
+      drawMode: state.config.drawMode === 'auto' ? 'auto' : 'deck',
       customCards: state.config.customCards ?? [],
     },
     players,
@@ -866,10 +868,12 @@ export function useGameRoom() {
     );
     const rankerIndex = (nextRoundNumber - 1) % room.players.length;
     const ranker = room.players[rankerIndex];
+    const usesDeckPicker = room.config.drawMode === 'deck';
     const nextRound: RoundState = {
       number: nextRoundNumber,
       rankerId: ranker.id,
       cards,
+      cardsPicked: !usesDeckPicker,
       secretOrder: [],
       groupGuess: cards.map((c) => c.id),
       guesses: {},
@@ -888,6 +892,27 @@ export function useGameRoom() {
       updatedAt: Date.now(),
     });
   }, [room, persistRoom]);
+
+  // Ranqueador terminou de puxar as 5 cartas do baralho (libera as cartas para a mesa/telão)
+  const completeDeckPick = useCallback(async () => {
+    if (
+      !room ||
+      !room.currentRound ||
+      room.phase !== 'ranking' ||
+      room.currentRound.cardsPicked !== false
+    ) {
+      return;
+    }
+    if (!room.isPassAndPlay && room.currentRound.rankerId !== playerId) return;
+    await persistRoom({
+      ...room,
+      currentRound: {
+        ...room.currentRound,
+        cardsPicked: true,
+      },
+      updatedAt: Date.now(),
+    });
+  }, [room, playerId, persistRoom]);
 
   // Mulligan do Ranqueador: trocar 1 carta da rodada por outra inédita
   const replaceThemeCard = useCallback(
@@ -957,6 +982,7 @@ export function useGameRoom() {
         ...room.currentRound,
         rankerId: nextRanker.id,
         cards,
+        cardsPicked: room.config.drawMode !== 'deck',
         secretOrder: [],
         groupGuess: cards.map((c) => c.id),
         guesses: {},
@@ -975,6 +1001,7 @@ export function useGameRoom() {
       const now = Date.now();
       const updatedRound: RoundState = {
         ...room.currentRound,
+        cardsPicked: true,
         secretOrder,
         groupGuess: shuffleArray(room.currentRound.cards.map((c) => c.id)),
         guesses: {},
@@ -1283,6 +1310,7 @@ export function useGameRoom() {
     updateMyProfile,
     updateConfig,
     startNextRound,
+    completeDeckPick,
     replaceThemeCard,
     skipCurrentRanker,
     submitSecretRanking,
