@@ -839,9 +839,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       3º
                     </span>
                     <span>
-                      O telão conduz a partida: mostra quem é o Ranqueador, os
-                      temas, o debate ao vivo e a revelação — sem dar spoiler da
-                      ordem secreta.
+                      O primeiro jogador que entrar vira o <strong>host</strong>{' '}
+                      e configura/inicia a partida pelo próprio aparelho. O
+                      telão só exibe quem é o Ranqueador, os temas, o debate ao
+                      vivo e a revelação — sem dar spoiler da ordem secreta.
                     </span>
                   </li>
                   <li className="flex gap-3">
@@ -851,7 +852,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     <span>
                       Na revelação, o telão mostra cada posição e o pódio final.
                       Os botões de começar, revelar e próxima rodada ficam no
-                      próprio telão.
+                      aparelho do host.
                     </span>
                   </li>
                 </ol>

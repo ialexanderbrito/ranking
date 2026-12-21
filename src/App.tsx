@@ -39,6 +39,7 @@ export function App() {
     room,
     playerId,
     isHost,
+    isTvDisplay,
     isRanker,
     isDemoMode,
     isFirebaseConfigured,
@@ -101,19 +102,14 @@ export function App() {
     await deleteRoom();
   };
 
-  const isTvDisplay = Boolean(room && room.mode === 'tv' && isHost);
-
   useEffect(() => {
     if (room?.code && !isDemoMode) {
-      const targetPath =
-        room.mode === 'tv' && room.hostId === playerId
-          ? `/tv/${room.code}`
-          : `/r/${room.code}`;
+      const targetPath = isTvDisplay ? `/tv/${room.code}` : `/r/${room.code}`;
       if (window.location.pathname !== targetPath) {
         window.history.replaceState(null, '', targetPath);
       }
     }
-  }, [room?.code, room?.mode, room?.hostId, playerId, isDemoMode]);
+  }, [room?.code, isDemoMode, isTvDisplay]);
 
   const route = parseRoute(pathname);
   const tvRouteCode = route.type === 'tv' ? route.code : null;
@@ -241,15 +237,6 @@ export function App() {
         <TvScreen
           room={room}
           totalRounds={totalRounds}
-          onUpdateConfig={updateConfig}
-          onKickPlayer={kickPlayer}
-          onStartGame={startNextRound}
-          onSkipCurrentRanker={skipCurrentRanker}
-          onStartReveal={startReveal}
-          onRevealPosition={revealPosition}
-          onRevealAllPositions={revealAllPositions}
-          onNextRound={startNextRound}
-          onRestart={restartGame}
           onLeave={handleLeaveRoom}
         />
       );

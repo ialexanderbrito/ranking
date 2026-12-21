@@ -2,19 +2,15 @@ import type React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import {
-  ArrowRight01Icon,
   CancelCircleIcon,
   ChampionIcon,
   CheckmarkCircle02Icon,
   Copy01Icon,
   CrownIcon,
-  Delete02Icon,
   FireIcon,
   FlashIcon,
   FullScreenIcon,
   Logout01Icon,
-  PlayIcon,
-  RefreshIcon,
   Search01Icon,
   SparklesIcon,
   Target01Icon,
@@ -38,13 +34,7 @@ import {
 } from '@/lib/gameEngine';
 import { loadPlayerPrefs, savePlayerPrefs } from '@/lib/playerPrefs';
 import { gameSounds } from '@/lib/soundEffects';
-import type {
-  DeckId,
-  RoomConfig,
-  RoomState,
-  ScoringMode,
-  ThemeCard,
-} from '@/types/game';
+import type { DeckId, RoomState, ThemeCard } from '@/types/game';
 
 import { RankingLogo } from './RankingLogo';
 
@@ -58,26 +48,9 @@ const AFFINITY_ICON_MAP = {
   mystery: Search01Icon,
 } as const satisfies Record<AffinityIconKey, typeof SparklesIcon>;
 
-const ROUND_PRESETS = [
-  { label: 'Por jogador', value: 0 },
-  { label: '4', value: 4 },
-  { label: '6', value: 6 },
-  { label: '8', value: 8 },
-  { label: '10', value: 10 },
-];
-
 interface TvScreenProps {
   room: RoomState;
   totalRounds: number;
-  onUpdateConfig: (partial: Partial<RoomConfig>) => void;
-  onKickPlayer: (targetId: string) => void;
-  onStartGame: () => void;
-  onSkipCurrentRanker: () => void;
-  onStartReveal: () => void;
-  onRevealPosition: (positionIndex: number) => void;
-  onRevealAllPositions: () => void;
-  onNextRound: () => void;
-  onRestart: () => void;
   onLeave: () => void;
 }
 
@@ -124,15 +97,6 @@ const rankerAvatar = (
 export const TvScreen: React.FC<TvScreenProps> = ({
   room,
   totalRounds,
-  onUpdateConfig,
-  onKickPlayer,
-  onStartGame,
-  onSkipCurrentRanker,
-  onStartReveal,
-  onRevealPosition,
-  onRevealAllPositions,
-  onNextRound,
-  onRestart,
   onLeave,
 }) => {
   const [muted, setMuted] = useState(() => loadPlayerPrefs().muted);
@@ -291,25 +255,12 @@ export const TvScreen: React.FC<TvScreenProps> = ({
     return map;
   }, []);
 
-  const toggleDeck = (deckId: DeckId) => {
-    const exists = room.config.decks.includes(deckId);
-    const customCount = room.config.customCards?.length ?? 0;
-    if (exists && room.config.decks.length === 1 && customCount < 5) return;
-    const nextDecks = exists
-      ? room.config.decks.filter((d) => d !== deckId)
-      : [...room.config.decks, deckId];
-    onUpdateConfig({ decks: nextDecks });
-  };
-
-  const setScoringMode = (scoringMode: ScoringMode) => {
-    onUpdateConfig({ scoringMode });
-  };
-
-  const nextRevealPosition = useMemo(() => {
-    if (!round) return null;
-    const order = [4, 3, 2, 1, 0];
-    return order.find((pos) => !round.revealedPositions.includes(pos)) ?? null;
-  }, [round]);
+  const hostPlayer = useMemo(
+    () =>
+      room.players.find((p) => p.id === room.hostId) ??
+      room.players.find((p) => p.isHost),
+    [room.players, room.hostId],
+  );
 
   const canStart = room.players.length >= 2;
 
@@ -478,6 +429,8 @@ export const TvScreen: React.FC<TvScreenProps> = ({
                 <div className="flex flex-wrap gap-3">
                   {room.players.map((player, idx) => {
                     const slot = PODIUM_META[idx % PODIUM_META.length];
+                    const isPlayerHost =
+                      player.id === room.hostId || player.isHost;
                     return (
                       <div
                         key={player.id}
@@ -499,19 +452,16 @@ export const TvScreen: React.FC<TvScreenProps> = ({
                         >
                           {idx + 1}º
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => onKickPlayer(player.id)}
-                          aria-label={`Remover ${player.name}`}
-                          title={`Remover ${player.name} da sala`}
-                          className="press-tactile absolute -top-2 -right-1 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border-2 border-[#0F3554] bg-white text-[#0F3554] shadow-[0_2px_0_#0F3554] hover:bg-[#F06EAA] hover:text-white"
-                        >
-                          <HugeiconsIcon
-                            icon={Delete02Icon}
-                            size={12}
-                            strokeWidth={2.5}
-                          />
-                        </button>
+                        {isPlayerHost && (
+                          <span className="absolute -top-2 -right-2 inline-flex items-center gap-0.5 rounded-full border-2 border-[#0F3554] bg-[#FACB3D] px-1.5 py-0.5 font-display text-[9px] font-bold text-[#0F3554] shadow-[0_2px_0_#0F3554]">
+                            <HugeiconsIcon
+                              icon={CrownIcon}
+                              size={9}
+                              strokeWidth={2.6}
+                            />
+                            Host
+                          </span>
+                        )}
                         <span className="mt-2.5 max-w-full truncate text-center text-xs font-extrabold text-[#0F3554]">
                           {player.name}
                         </span>
@@ -521,36 +471,36 @@ export const TvScreen: React.FC<TvScreenProps> = ({
                 </div>
               )}
 
-              {/* Compact TV Settings */}
+              {/* Read-only Room Settings (host configures on their own device) */}
               <div className="mt-6 space-y-4 border-t-2 border-dashed border-[#0F3554]/12 pt-4">
-                <div>
-                  <p className="mb-1.5 font-display text-xs font-bold tracking-wide text-[#0F3554] uppercase">
-                    Modo de pontuação
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-display text-xs font-bold tracking-wide text-[#0F3554] uppercase">
+                    Configurações da sala
                   </p>
-                  <div className="grid grid-cols-2 gap-1.5 rounded-2xl border-2 border-[#0F3554]/12 bg-[#FCE4EC]/50 p-1">
-                    <button
-                      type="button"
-                      onClick={() => setScoringMode('coop')}
-                      className={`press-tactile cursor-pointer rounded-xl py-2 font-display text-xs font-bold ${
-                        isCoop
-                          ? 'border-2 border-[#0F3554] bg-[#B8D959] text-[#0F3554] shadow-[0_2px_0_#0F3554]'
-                          : 'text-[#0F3554]/70 hover:text-[#0F3554]'
-                      }`}
-                    >
-                      Cooperativo
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setScoringMode('competitive')}
-                      className={`press-tactile cursor-pointer rounded-xl py-2 font-display text-xs font-bold ${
-                        !isCoop
-                          ? 'border-2 border-[#0F3554] bg-[#F06EAA] text-white shadow-[0_2px_0_#0F3554]'
-                          : 'text-[#0F3554]/70 hover:text-[#0F3554]'
-                      }`}
-                    >
-                      Competitivo
-                    </button>
-                  </div>
+                  <span className="rounded-full border border-[#0F3554]/15 bg-[#FFF8EA] px-2 py-0.5 text-[10px] font-extrabold text-[#1D4E78]/70 uppercase">
+                    Só exibição
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  <span
+                    className={`inline-flex items-center rounded-full border-2 border-[#0F3554] px-3 py-1 font-display text-[11px] font-bold text-[#0F3554] shadow-[0_2px_0_#0F3554] ${
+                      isCoop ? 'bg-[#B8D959]' : 'bg-[#F06EAA] text-white'
+                    }`}
+                  >
+                    {isCoop ? 'Cooperativo' : 'Competitivo'}
+                  </span>
+                  <span className="inline-flex items-center rounded-full border-2 border-[#0F3554] bg-[#FACB3D] px-3 py-1 font-display text-[11px] font-bold text-[#0F3554] shadow-[0_2px_0_#0F3554]">
+                    Rodadas:{' '}
+                    {room.config.maxRounds === 0
+                      ? `${Math.max(room.players.length, 2)} (1 por jogador)`
+                      : room.config.maxRounds}
+                  </span>
+                  <span className="inline-flex items-center rounded-full border-2 border-[#0F3554] bg-white px-3 py-1 font-display text-[11px] font-bold text-[#0F3554] shadow-[0_2px_0_#0F3554]">
+                    {room.config.drawMode === 'deck'
+                      ? 'Puxar do Baralho'
+                      : 'Sorteio Automático'}
+                  </span>
                 </div>
 
                 <div>
@@ -558,116 +508,72 @@ export const TvScreen: React.FC<TvScreenProps> = ({
                     Baralhos
                   </p>
                   <div className="flex flex-wrap gap-1.5">
-                    {DECK_META.map((deck) => {
-                      const selected = room.config.decks.includes(deck.id);
-                      return (
-                        <button
-                          key={deck.id}
-                          type="button"
-                          onClick={() => toggleDeck(deck.id)}
-                          aria-pressed={selected}
-                          className={`press-tactile inline-flex cursor-pointer items-center gap-1.5 rounded-full border-2 px-3 py-1.5 font-display text-[11px] font-bold ${
-                            selected
-                              ? 'border-[#0F3554] text-[#0F3554] shadow-[0_2px_0_#0F3554]'
-                              : 'border-[#0F3554]/15 bg-white text-[#0F3554]/55 hover:border-[#0F3554]/50'
-                          }`}
-                          style={
-                            selected
-                              ? { backgroundColor: deck.badgeBg }
-                              : undefined
-                          }
-                        >
-                          {deck.name}
-                          <span className="tabular-nums opacity-65">
-                            {deckCounts.get(deck.id) ?? 0}
-                          </span>
-                        </button>
-                      );
-                    })}
+                    {DECK_META.filter((deck) =>
+                      room.config.decks.includes(deck.id),
+                    ).map((deck) => (
+                      <span
+                        key={deck.id}
+                        style={{ backgroundColor: deck.badgeBg }}
+                        className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#0F3554] px-3 py-1 font-display text-[11px] font-bold text-[#0F3554] shadow-[0_2px_0_#0F3554]"
+                      >
+                        {deck.name}
+                        <span className="tabular-nums opacity-65">
+                          {deckCounts.get(deck.id) ?? 0}
+                        </span>
+                      </span>
+                    ))}
+                    {(room.config.customCards?.length ?? 0) > 0 && (
+                      <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#0F3554] bg-[#FFF8EA] px-3 py-1 font-display text-[11px] font-bold text-[#0F3554] shadow-[0_2px_0_#0F3554]">
+                        Personalizadas
+                        <span className="tabular-nums opacity-65">
+                          {room.config.customCards?.length ?? 0}
+                        </span>
+                      </span>
+                    )}
                   </div>
                 </div>
 
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div>
-                    <p className="mb-1.5 font-display text-xs font-bold tracking-wide text-[#0F3554] uppercase">
-                      Rodadas
-                    </p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {ROUND_PRESETS.map((preset) => {
-                        const active = room.config.maxRounds === preset.value;
-                        return (
-                          <button
-                            key={preset.value}
-                            type="button"
-                            onClick={() =>
-                              onUpdateConfig({ maxRounds: preset.value })
-                            }
-                            className={`press-tactile cursor-pointer rounded-xl border-2 px-2.5 py-1.5 font-display text-[11px] font-bold ${
-                              active
-                                ? 'border-[#0F3554] bg-[#FACB3D] text-[#0F3554] shadow-[0_2px_0_#0F3554]'
-                                : 'border-[#0F3554]/15 bg-white text-[#0F3554]/65 hover:border-[#0F3554]/50'
-                            }`}
-                          >
-                            {preset.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div>
-                    <p className="mb-1.5 font-display text-xs font-bold tracking-wide text-[#0F3554] uppercase">
-                      Sorteio das cartas
-                    </p>
-                    <div className="flex flex-wrap gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => onUpdateConfig({ drawMode: 'deck' })}
-                        className={`press-tactile cursor-pointer rounded-xl border-2 px-2.5 py-1.5 font-display text-[11px] font-bold ${
-                          room.config.drawMode === 'deck'
-                            ? 'border-[#0F3554] bg-[#B8D959] text-[#0F3554] shadow-[0_2px_0_#0F3554]'
-                            : 'border-[#0F3554]/15 bg-white text-[#0F3554]/65 hover:border-[#0F3554]/50'
-                        }`}
-                      >
-                        Puxar do Baralho
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onUpdateConfig({ drawMode: 'auto' })}
-                        className={`press-tactile cursor-pointer rounded-xl border-2 px-2.5 py-1.5 font-display text-[11px] font-bold ${
-                          room.config.drawMode === 'auto'
-                            ? 'border-[#0F3554] bg-white text-[#0F3554] shadow-[0_2px_0_#0F3554]'
-                            : 'border-[#0F3554]/15 bg-white text-[#0F3554]/65 hover:border-[#0F3554]/50'
-                        }`}
-                      >
-                        Automático
-                      </button>
-                    </div>
-                  </div>
-                </div>
+                <p className="rounded-2xl border-2 border-dashed border-[#0F3554]/15 bg-[#FFF8EA]/70 p-3 text-xs font-semibold text-[#1D4E78]/85">
+                  {hostPlayer
+                    ? `${hostPlayer.name} é o host e configura a sala pelo próprio aparelho.`
+                    : 'O primeiro jogador que entrar vira o host e configura a sala pelo próprio aparelho.'}
+                </p>
               </div>
             </div>
           </motion.section>
         </main>
 
         <footer className="sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 mt-auto w-full pt-2">
-          <div className="flex flex-col items-center gap-2 rounded-[1.75rem] border-[2.5px] border-[#0F3554] bg-white/95 px-4 py-3 shadow-[0_16px_36px_-10px_rgba(15,53,84,0.28),0_4px_0_#0F3554] backdrop-blur-md sm:flex-row sm:gap-3">
-            <div className="hidden flex-1 text-xs font-extrabold text-[#1D4E78]/80 sm:block">
-              {room.config.drawMode === 'deck'
-                ? 'O Ranqueador puxa as 5 cartas no aparelho dele — só depois elas aparecem no telão.'
-                : 'As 5 cartas da rodada aparecem direto no aparelho do Ranqueador e no telão.'}
-            </div>
-            <button
-              type="button"
-              disabled={!canStart}
-              onClick={onStartGame}
-              className="btn-party-primary flex h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl px-8 font-display text-base font-bold disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto sm:min-w-64 sm:text-lg"
-            >
-              <HugeiconsIcon icon={PlayIcon} size={22} strokeWidth={2.4} />
-              {canStart
-                ? 'Começar Partida!'
-                : `Aguardando jogadores (${room.players.length}/2)`}
-            </button>
+          <div className="flex flex-col items-center gap-1.5 rounded-[1.75rem] border-[2.5px] border-[#0F3554] bg-white/95 px-5 py-3.5 text-center shadow-[0_16px_36px_-10px_rgba(15,53,84,0.28),0_4px_0_#0F3554] backdrop-blur-md">
+            {hostPlayer ? (
+              <>
+                <span className="inline-flex items-center gap-1.5 font-display text-sm font-bold text-[#0F3554] sm:text-base">
+                  <HugeiconsIcon
+                    icon={CrownIcon}
+                    size={18}
+                    strokeWidth={2.4}
+                    className="text-[#B88700]"
+                  />
+                  Host: {hostPlayer.name}
+                </span>
+                <span className="text-xs font-semibold text-[#1D4E78]/80">
+                  {canStart
+                    ? `${hostPlayer.name} já pode iniciar a partida pelo aparelho dele.`
+                    : `Quando mais alguém entrar, ${hostPlayer.name} inicia a partida pelo aparelho dele.`}
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="inline-flex items-center gap-2 font-display text-sm font-bold text-[#0F3554] sm:text-base">
+                  <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-[#F48C42]" />
+                  Aguardando o primeiro jogador entrar...
+                </span>
+                <span className="text-xs font-semibold text-[#1D4E78]/80">
+                  Quem entrar primeiro vira o host e configura a sala pelo
+                  próprio aparelho.
+                </span>
+              </>
+            )}
           </div>
         </footer>
       </div>
@@ -800,13 +706,10 @@ export const TvScreen: React.FC<TvScreenProps> = ({
                 ))}
               </div>
 
-              <button
-                type="button"
-                onClick={onSkipCurrentRanker}
-                className="mt-8 cursor-pointer text-xs font-extrabold text-[#1D4E78]/80 underline-offset-2 hover:text-[#0F3554] hover:underline sm:text-sm"
-              >
-                {ranker?.name} caiu da call? Pular vez do Ranqueador
-              </button>
+              <p className="mt-8 text-xs font-semibold text-[#1D4E78]/70 sm:text-sm">
+                O host pode pular a vez do Ranqueador pelo aparelho dele, se
+                precisar.
+              </p>
             </section>
           ) : (
             <section className="ranking-panel rounded-[2rem] p-5 sm:p-8">
@@ -857,18 +760,14 @@ export const TvScreen: React.FC<TvScreenProps> = ({
                 })}
               </div>
 
-              <div className="mt-7 flex flex-col items-center gap-3">
+              <div className="mt-7 flex flex-col items-center gap-2">
                 <div className="inline-flex items-center gap-2 rounded-full bg-[#FDE3F0] px-4 py-2 text-xs font-extrabold text-[#9E245E] sm:text-sm">
                   <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-[#F06EAA]" />
                   Aguardando {ranker?.name} confirmar a ordem secreta...
                 </div>
-                <button
-                  type="button"
-                  onClick={onSkipCurrentRanker}
-                  className="cursor-pointer text-xs font-extrabold text-[#1D4E78]/80 underline-offset-2 hover:text-[#0F3554] hover:underline"
-                >
-                  {ranker?.name} caiu da call? Pular vez do Ranqueador
-                </button>
+                <p className="text-xs font-semibold text-[#1D4E78]/70 sm:text-sm">
+                  A mesa é conduzida pelo host no aparelho dele.
+                </p>
               </div>
             </section>
           )}
@@ -989,18 +888,11 @@ export const TvScreen: React.FC<TvScreenProps> = ({
             )}
 
             <div className="mt-6 flex flex-col items-center gap-2">
-              <button
-                type="button"
-                onClick={onStartReveal}
-                className="btn-party-primary inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl px-7 py-3.5 font-display text-base font-bold sm:text-lg"
-              >
-                <HugeiconsIcon
-                  icon={SparklesIcon}
-                  size={21}
-                  strokeWidth={2.3}
-                />
-                {isCoop ? 'Fechar Consenso e Revelar!' : 'Hora da Revelação!'}
-              </button>
+              <p className="text-center text-xs font-semibold text-[#1D4E78]/70 sm:text-sm">
+                {isCoop
+                  ? 'Quando o grupo fechar o consenso, a revelação é iniciada pelo host ou pelo Ranqueador pelo aparelho.'
+                  : 'Quando os palpites acabarem, a revelação é iniciada pelo host ou pelo Ranqueador pelo aparelho.'}
+              </p>
               <p className="text-center text-xs font-semibold text-[#1D4E78]/70">
                 A ordem secreta de {ranker?.name} só aparece na revelação.
               </p>
@@ -1034,28 +926,9 @@ export const TvScreen: React.FC<TvScreenProps> = ({
               </div>
 
               {round.revealedPositions.length < 5 && (
-                <div className="flex flex-wrap items-center justify-center gap-2">
-                  {nextRevealPosition !== null && (
-                    <button
-                      type="button"
-                      onClick={() => onRevealPosition(nextRevealPosition)}
-                      className="btn-party-primary inline-flex cursor-pointer items-center gap-2 rounded-2xl px-4 py-2.5 font-display text-sm font-bold"
-                    >
-                      <HugeiconsIcon
-                        icon={SparklesIcon}
-                        size={18}
-                        strokeWidth={2.3}
-                      />
-                      Revelar {PODIUM_META[nextRevealPosition].rank} Lugar
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={onRevealAllPositions}
-                    className="btn-party-sky inline-flex cursor-pointer items-center gap-1.5 rounded-2xl px-4 py-2.5 font-display text-sm font-bold"
-                  >
-                    Revelar Tudo
-                  </button>
+                <div className="flex items-center gap-2 rounded-full border-2 border-dashed border-[#0F3554]/20 bg-[#FFF8EA]/70 px-4 py-2 text-xs font-bold text-[#1D4E78]/75">
+                  <span className="h-2 w-2 animate-pulse rounded-full bg-[#F06EAA]" />
+                  O host revela pelo aparelho dele
                 </div>
               )}
             </div>
@@ -1081,13 +954,8 @@ export const TvScreen: React.FC<TvScreenProps> = ({
                   <motion.div
                     key={slot.rank}
                     layout="position"
-                    onClick={() => {
-                      if (!isRevealed) onRevealPosition(posIdx);
-                    }}
                     style={{ borderColor: slot.bg }}
-                    className={`podium-card-sunburst flex flex-col justify-between overflow-hidden rounded-3xl border-[3px] bg-white shadow-[0_8px_20px_-8px_rgba(15,53,84,0.18)] transition-transform duration-150 ${
-                      !isRevealed ? 'cursor-pointer hover:-translate-y-1' : ''
-                    }`}
+                    className="podium-card-sunburst flex flex-col justify-between overflow-hidden rounded-3xl border-[3px] bg-white shadow-[0_8px_20px_-8px_rgba(15,53,84,0.18)]"
                   >
                     <div className="px-3 pt-4 text-center">
                       <p
@@ -1178,7 +1046,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({
                         <div className="ranking-card-back flex min-h-44 flex-col items-center justify-center rounded-2xl p-4 text-center">
                           <RankingLogo size="sm" />
                           <p className="mt-2 text-xs font-extrabold text-[#1D4E78]/75 sm:text-sm">
-                            Clique para revelar
+                            Aguardando revelação
                           </p>
                         </div>
                       )}
@@ -1241,20 +1109,12 @@ export const TvScreen: React.FC<TvScreenProps> = ({
                   </>
                 )}
 
-                <button
-                  type="button"
-                  onClick={onNextRound}
-                  className="btn-party-primary mt-5 inline-flex cursor-pointer items-center gap-2 rounded-2xl px-8 py-4 font-display text-base font-bold sm:text-lg"
-                >
+                <p className="mt-5 inline-flex items-center gap-2 rounded-full bg-[#FDE3F0] px-4 py-2 text-xs font-extrabold text-[#9E245E] sm:text-sm">
+                  <span className="h-2 w-2 animate-pulse rounded-full bg-[#F06EAA]" />
                   {round.number >= totalRounds
-                    ? 'Ver Resultado Final'
-                    : 'Próxima Rodada'}
-                  <HugeiconsIcon
-                    icon={ArrowRight01Icon}
-                    size={21}
-                    strokeWidth={2.4}
-                  />
-                </button>
+                    ? 'Aguardando o host encerrar a partida pelo aparelho dele...'
+                    : 'Aguardando o host iniciar a próxima rodada pelo aparelho dele...'}
+                </p>
               </motion.div>
             )}
           </section>
@@ -1511,14 +1371,10 @@ export const TvScreen: React.FC<TvScreenProps> = ({
 
           <footer className="sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 w-full pt-1">
             <div className="flex flex-col gap-2 rounded-[1.75rem] border-[2.5px] border-[#0F3554] bg-white/95 px-3 py-3 shadow-[0_16px_36px_-10px_rgba(15,53,84,0.28),0_4px_0_#0F3554] backdrop-blur-md sm:flex-row sm:items-center sm:gap-3">
-              <button
-                type="button"
-                onClick={onRestart}
-                className="btn-party-primary inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl px-5 font-display text-sm font-bold sm:flex-1 sm:text-base"
-              >
-                <HugeiconsIcon icon={RefreshIcon} size={19} strokeWidth={2.4} />
-                Jogar Novamente
-              </button>
+              <p className="flex-1 text-center text-xs font-semibold text-[#1D4E78]/80 sm:text-left sm:text-sm">
+                Para jogar de novo, o host reinicia a partida pelo aparelho
+                dele.
+              </p>
               <button
                 type="button"
                 onClick={onLeave}

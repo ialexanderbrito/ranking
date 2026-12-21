@@ -164,7 +164,9 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
       ? Math.max(room.players.length, 2)
       : room.config.maxRounds;
 
-  const hostPlayer = room.players.find((p) => p.isHost);
+  const hostPlayer =
+    room.players.find((p) => p.id === room.hostId) ??
+    room.players.find((p) => p.isHost);
   const inviteUrl = `${window.location.origin}/r/${room.code}`;
   const canStart = room.players.length >= 2;
 
@@ -252,7 +254,8 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   if (isPassAndPlay) {
     modeSubtitle = 'Modo presencial — 1 aparelho passando pela mesa';
   } else if (isTvMode) {
-    modeSubtitle = 'Modo Telão — o notebook/TV conduz a partida';
+    modeSubtitle =
+      'Modo Telão — o host configura e conduz a partida pelo aparelho dele';
   } else if (isDemoMode) {
     modeSubtitle = 'Teste o ritmo do jogo com bots na mesa';
   }

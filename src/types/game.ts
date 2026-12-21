@@ -90,7 +90,8 @@ export interface RoomState {
   password?: string;
   isPassAndPlay?: boolean;
   phase: GamePhase;
-  hostId: string;
+  hostId: string; // First player / creator; in TV mode transfers to the first player who joins
+  screenId?: string; // TV display device uid (Modo Telão)
   config: RoomConfig;
   players: Player[];
   usedCardIds: string[];

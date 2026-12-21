@@ -4,14 +4,18 @@
     ".write": false,
     "rooms": {
       "$roomCode": {
-        ".read": "auth != null && $roomCode.matches(/^[A-Z0-9]{4,6}$/) && (!data.exists() || data.child('state/phase').val() == 'lobby' || data.child('state/hostId').val() == auth.uid || data.child('players').child(auth.uid).exists())",
-        ".write": "auth != null && $roomCode.matches(/^[A-Z0-9]{4,6}$/) && ((!data.exists() && newData.child('state/hostId').val() == auth.uid) || (data.exists() && data.child('state/hostId').val() == auth.uid && !newData.exists()))",
+        ".read": "auth != null && $roomCode.matches(/^[A-Z0-9]{4,6}$/) && (!data.exists() || data.child('state/phase').val() == 'lobby' || data.child('state/hostId').val() == auth.uid || data.child('state/screenId').val() == auth.uid || data.child('players').child(auth.uid).exists())",
+        ".write": "auth != null && $roomCode.matches(/^[A-Z0-9]{4,6}$/) && ((!data.exists() && newData.child('state/hostId').val() == auth.uid) || (data.exists() && !newData.exists() && (data.child('state/hostId').val() == auth.uid || data.child('state/screenId').val() == auth.uid)))",
         ".validate": "newData.hasChildren(['state']) && (newData.child('players').exists() || newData.child('state/mode').val() == 'tv')",
         "state": {
           ".write": "auth != null && (data.parent().child('state/hostId').val() == auth.uid || data.parent().child('state/currentRound/rankerId').val() == auth.uid)",
           ".validate": "newData.hasChildren(['code', 'phase', 'hostId', 'config', 'teamScore', 'teamMaxScore', 'createdAt', 'updatedAt']) && newData.child('code').val() == $roomCode && newData.child('phase').val().matches(/^(lobby|ranking|guessing|revealing|finished)$/)",
           "hostId": {
-            ".validate": "(auth != null && !data.exists() && newData.val() == auth.uid) || newData.val() == data.val() || (auth != null && data.val() == auth.uid)"
+            ".write": "auth != null && data.parent().child('mode').val() == 'tv' && data.parent().child('phase').val() == 'lobby' && data.parent().child('hostId').val() == data.parent().child('screenId').val() && data.parent().parent().child('players').child(auth.uid).exists()",
+            ".validate": "(auth != null && !data.exists() && newData.val() == auth.uid) || newData.val() == data.val() || (auth != null && data.val() == auth.uid) || (auth != null && newData.val() == auth.uid && data.parent().child('mode').val() == 'tv' && data.parent().child('phase').val() == 'lobby' && data.val() == data.parent().child('screenId').val() && data.parent().parent().child('players').child(auth.uid).exists())"
+          },
+          "screenId": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 64 && (newData.val() == data.val() || data.parent().child('hostId').val() == auth.uid || (!data.exists() && newData.val() == auth.uid))"
           }
         },
         "players": {

@@ -207,6 +207,25 @@ export function useGameRoom() {
     };
   }, []);
 
+  // Salas antigas do Modo Telão não têm screenId: o próprio telão grava o id
+  // dele enquanto ainda é o dono/host da sala (antes do primeiro jogador entrar).
+  useEffect(() => {
+    if (
+      !room ||
+      isDemoMode ||
+      !realtimeDb ||
+      !playerId ||
+      room.mode !== 'tv' ||
+      room.screenId ||
+      room.hostId !== playerId
+    ) {
+      return;
+    }
+    void update(ref(realtimeDb, `rooms/${room.code}/state`), {
+      screenId: playerId,
+    }).catch((err) => console.error(err));
+  }, [room, isDemoMode, playerId]);
+
   const isLocalRoom = Boolean(isDemoMode || room?.isPassAndPlay);
 
   const persistRoom = useCallback(
@@ -483,6 +502,7 @@ export function useGameRoom() {
           ...(cleanPassword ? { password: cleanPassword } : {}),
           phase: 'lobby',
           hostId: uid,
+          screenId: uid,
           config: { ...DEFAULT_CONFIG },
           players: [],
           usedCardIds: [],
@@ -548,7 +568,7 @@ export function useGameRoom() {
           setError('Esta sala não está no Modo Telão.');
           return false;
         }
-        if (data.hostId !== uid) {
+        if (data.hostId !== uid && data.screenId !== uid) {
           setError(
             'Somente o telão que criou esta sala pode exibi-la neste dispositivo.',
           );
@@ -715,6 +735,29 @@ export function useGameRoom() {
             setError('Não foi possível entrar. A partida pode ter começado.');
             return;
           }
+
+          // No Modo Telão, o primeiro jogador que entra vira o host da sala
+          // (o telão fica só exibindo a partida).
+          if (data.mode === 'tv' && data.players.length === 0) {
+            const tvCustodianId = data.screenId ?? data.hostId;
+            const hostClaim = await runTransaction(
+              child(roomRef, 'state/hostId'),
+              (current) => {
+                if (typeof current !== 'string') return;
+                if (current !== tvCustodianId) return;
+                return uid;
+              },
+            );
+            if (hostClaim.committed && hostClaim.snapshot.val() === uid) {
+              await runTransaction(
+                child(roomRef, `players/${uid}`),
+                (current) => {
+                  if (!current || typeof current !== 'object') return current;
+                  return { ...(current as StoredPlayer), isHost: true };
+                },
+              );
+            }
+          }
         }
 
         subscribeToRoom(code);
@@ -743,20 +786,40 @@ export function useGameRoom() {
     const database = realtimeDb;
     if (room && !isLocalRoom && database && playerId) {
       try {
-        const isTvHost = room.mode === 'tv' && room.hostId === playerId;
+        const tvScreenId = room.mode === 'tv' ? (room.screenId ?? null) : null;
+        const isTvScreen =
+          room.mode === 'tv' && (tvScreenId ?? room.hostId) === playerId;
+        const isHostLeaving = room.hostId === playerId;
         const remaining = room.players.filter((p) => p.id !== playerId);
-        if (isTvHost || (remaining.length === 0 && room.hostId === playerId)) {
+        if (isTvScreen) {
           await remove(ref(database, `rooms/${room.code}`));
-        } else if (remaining.length !== room.players.length) {
-          const nextHostId =
-            room.hostId === playerId
-              ? (remaining.find((p) => !p.isBot)?.id ?? remaining[0].id)
-              : room.hostId;
-          const updatedRemaining = remaining.map((p) => ({
-            ...p,
-            isHost: p.id === nextHostId,
-          }));
-          if (room.hostId === playerId) {
+        } else if (isHostLeaving) {
+          if (remaining.length === 0) {
+            if (tvScreenId && room.phase === 'lobby') {
+              // Devolve o controle ao telão: o próximo jogador que entrar vira host.
+              await remove(
+                ref(database, `rooms/${room.code}/players/${playerId}`),
+              );
+              const stored = toStoredRoom({
+                ...room,
+                hostId: tvScreenId,
+                players: [],
+                updatedAt: Math.max(Date.now(), room.createdAt, room.updatedAt),
+              });
+              await set(
+                ref(database, `rooms/${room.code}/state`),
+                stored.state,
+              );
+            } else {
+              await remove(ref(database, `rooms/${room.code}`));
+            }
+          } else {
+            const nextHostId =
+              remaining.find((p) => !p.isBot)?.id ?? remaining[0].id;
+            const updatedRemaining = remaining.map((p) => ({
+              ...p,
+              isHost: p.id === nextHostId,
+            }));
             await Promise.all(
               updatedRemaining.map((player, order) =>
                 set(ref(database, `rooms/${room.code}/players/${player.id}`), {
@@ -775,11 +838,9 @@ export function useGameRoom() {
               updatedAt: Math.max(Date.now(), room.createdAt, room.updatedAt),
             });
             await set(ref(database, `rooms/${room.code}/state`), stored.state);
-          } else {
-            await remove(
-              ref(database, `rooms/${room.code}/players/${playerId}`),
-            );
           }
+        } else if (remaining.length !== room.players.length) {
+          await remove(ref(database, `rooms/${room.code}/players/${playerId}`));
         }
       } catch (err) {
         console.error(err);
@@ -1391,6 +1452,12 @@ export function useGameRoom() {
   }, [isDemoMode, room, submitSecretRanking]);
 
   const isHost = Boolean(room && playerId && room.hostId === playerId);
+  const isTvDisplay = Boolean(
+    room &&
+    room.mode === 'tv' &&
+    playerId &&
+    (room.screenId ?? room.hostId) === playerId,
+  );
   const isRanker = Boolean(
     room?.currentRound &&
     (room.isPassAndPlay ||
@@ -1402,6 +1469,7 @@ export function useGameRoom() {
     room,
     playerId,
     isHost,
+    isTvDisplay,
     isRanker,
     isDemoMode,
     isFirebaseConfigured,
