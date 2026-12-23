@@ -55,16 +55,19 @@ interface TvScreenProps {
   onLeave: () => void;
 }
 
-const BigThemeCard: React.FC<{ card: ThemeCard; className?: string }> = ({
-  card,
-  className = '',
-}) => {
+const BigThemeCard: React.FC<{
+  card: ThemeCard;
+  compact?: boolean;
+  className?: string;
+}> = ({ card, compact = false, className = '' }) => {
   const isCool = card.tone === 'cool';
   return (
     <div
-      className={`relative flex min-h-40 flex-col items-center justify-center overflow-hidden rounded-3xl px-5 py-7 text-center lg:min-h-56 lg:px-7 lg:py-9 ${
-        isCool ? 'theme-card-cool' : 'theme-card-warm'
-      } ${className}`}
+      className={`relative flex flex-col items-center justify-center overflow-hidden rounded-3xl text-center ${
+        compact
+          ? 'min-h-32 px-4 py-5 lg:min-h-40 lg:px-5 lg:py-6'
+          : 'min-h-40 px-5 py-7 lg:min-h-52 lg:px-6 lg:py-8'
+      } ${isCool ? 'theme-card-cool' : 'theme-card-warm'} ${className}`}
     >
       <div
         className={`pointer-events-none absolute inset-0 ${
@@ -72,9 +75,11 @@ const BigThemeCard: React.FC<{ card: ThemeCard; className?: string }> = ({
         }`}
       />
       <p
-        className={`relative z-10 font-display text-lg leading-snug font-bold italic sm:text-xl lg:text-2xl xl:text-3xl ${
-          isCool ? 'text-[#123962]' : 'text-[#8C2B4B]'
-        }`}
+        className={`relative z-10 font-display leading-snug font-bold italic break-words ${
+          compact
+            ? 'text-base sm:text-lg lg:text-xl'
+            : 'text-lg sm:text-xl lg:text-2xl'
+        } ${isCool ? 'text-[#123962]' : 'text-[#8C2B4B]'}`}
       >
         {card.text}
       </p>
@@ -332,40 +337,40 @@ export const TvScreen: React.FC<TvScreenProps> = ({
                 />
               ))}
             </div>
-            <div className="grid items-center gap-6 p-6 sm:p-8 md:grid-cols-[auto_1fr] lg:gap-10">
-              <div className="mx-auto flex flex-col items-center rounded-3xl border-4 border-[#5EC4E8] bg-white p-5 shadow-[0_6px_0_#0F3554] sm:p-6">
-                <div className="h-56 w-56 sm:h-64 sm:w-64 lg:h-72 lg:w-72">
+            <div className="grid items-center gap-6 p-6 sm:p-7 md:grid-cols-[auto_minmax(0,1fr)] lg:gap-8">
+              <div className="mx-auto flex flex-col items-center rounded-3xl border-4 border-[#5EC4E8] bg-white p-4 shadow-[0_6px_0_#0F3554] sm:p-5">
+                <div className="h-44 w-44 sm:h-52 sm:w-52 lg:h-56 lg:w-56">
                   <QRCodeSVG
                     value={inviteUrl}
-                    size={288}
+                    size={256}
                     style={{ width: '100%', height: '100%' }}
                     fgColor="#0F3554"
                     bgColor="#FFFFFF"
                     level="M"
                   />
                 </div>
-                <span className="mt-3.5 inline-flex items-center gap-1.5 rounded-full bg-[#DFF5FD] px-3.5 py-1.5 font-display text-xs font-bold text-[#0F3554] uppercase">
+                <span className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#DFF5FD] px-3 py-1 font-display text-[11px] font-bold text-[#0F3554] uppercase">
                   <HugeiconsIcon
                     icon={UserGroupIcon}
-                    size={15}
+                    size={14}
                     strokeWidth={2.5}
                   />
                   Aponte a câmera ou digite o código
                 </span>
               </div>
 
-              <div className="text-center md:text-left">
-                <p className="font-display text-base font-bold tracking-wider text-[#C94483] uppercase sm:text-lg">
+              <div className="min-w-0 text-center md:text-left">
+                <p className="font-display text-sm font-bold tracking-wider text-[#C94483] uppercase sm:text-base">
                   Código da sala
                 </p>
-                <p className="mt-1.5 font-display text-7xl leading-none font-bold tracking-[0.14em] text-[#0F3554] tabular-nums sm:text-8xl xl:text-9xl">
+                <p className="mt-1.5 font-display text-[clamp(2.75rem,4.5vw,4.75rem)] leading-none font-bold tracking-[0.08em] text-[#0F3554] tabular-nums">
                   {room.code}
                 </p>
-                <p className="mt-5 text-base font-semibold text-[#1D4E78]/85 sm:text-lg">
-                  Acesse pelo celular:{' '}
-                  <span className="font-extrabold text-[#0F3554]">
-                    {window.location.host}/r/{room.code}
-                  </span>
+                <p className="mt-4 text-sm font-semibold text-[#1D4E78]/85 sm:text-base">
+                  Acesse pelo celular:
+                </p>
+                <p className="mt-1 font-display text-sm font-extrabold break-words text-[#0F3554] sm:text-base">
+                  {window.location.host}/r/{room.code}
                 </p>
                 {!isTvDevice && (
                   <button
@@ -786,7 +791,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.25, ease: [0.23, 1, 0.32, 1] }}
-          className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center gap-5"
+          className="mx-auto flex w-full max-w-[96rem] flex-1 flex-col justify-center gap-5"
         >
           <section className="ranking-panel rounded-[2rem] p-5 sm:p-7">
             <div className="mb-5 text-center">
@@ -808,7 +813,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-5 lg:gap-4">
               {round.cards.map((card) => (
-                <BigThemeCard key={card.id} card={card} />
+                <BigThemeCard key={card.id} card={card} compact />
               ))}
             </div>
           </section>
@@ -994,7 +999,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({
                           }}
                           className="flex flex-1 flex-col justify-between gap-3"
                         >
-                          <BigThemeCard card={secretCard} />
+                          <BigThemeCard card={secretCard} compact />
 
                           {isCoop ? (
                             <div
