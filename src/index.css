@@ -324,3 +324,38 @@
     animation: none;
   }
 }
+
+/* ==================== 10-FOOT SMART TV MODE ==================== */
+html[data-tv='true'] {
+  font-size: 18px;
+}
+
+@media (min-width: 1024px) {
+  html[data-tv='true'] {
+    font-size: clamp(18px, 1.18vw, 22px);
+  }
+}
+
+@media (min-width: 2400px) {
+  html[data-tv='true'] {
+    font-size: clamp(24px, 1.05vw, 34px);
+  }
+}
+
+html[data-tv='true'] .safe-screen {
+  padding-top: max(1.5rem, 2.5vh, env(safe-area-inset-top));
+  padding-bottom: max(1.5rem, 2.5vh, env(safe-area-inset-bottom));
+  padding-left: max(1.5rem, 3vw, env(safe-area-inset-left));
+  padding-right: max(1.5rem, 3vw, env(safe-area-inset-right));
+}
+
+html[data-tv='true'] button:focus-visible,
+html[data-tv='true'] a:focus-visible,
+html[data-tv='true'] input:focus-visible,
+html[data-tv='true'] [tabindex]:focus-visible {
+  outline: 4px solid #facb3d;
+  outline-offset: 4px;
+  box-shadow:
+    0 0 0 8px rgba(15, 53, 84, 0.32),
+    0 4px 0 #0f3554;
+}

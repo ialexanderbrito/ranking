@@ -51,6 +51,7 @@ const AFFINITY_ICON_MAP = {
 interface TvScreenProps {
   room: RoomState;
   totalRounds: number;
+  isTvDevice?: boolean;
   onLeave: () => void;
 }
 
@@ -61,7 +62,7 @@ const BigThemeCard: React.FC<{ card: ThemeCard; className?: string }> = ({
   const isCool = card.tone === 'cool';
   return (
     <div
-      className={`relative flex min-h-36 flex-col items-center justify-center overflow-hidden rounded-3xl px-4 py-6 text-center lg:min-h-48 lg:px-6 lg:py-8 ${
+      className={`relative flex min-h-40 flex-col items-center justify-center overflow-hidden rounded-3xl px-5 py-7 text-center lg:min-h-56 lg:px-7 lg:py-9 ${
         isCool ? 'theme-card-cool' : 'theme-card-warm'
       } ${className}`}
     >
@@ -71,7 +72,7 @@ const BigThemeCard: React.FC<{ card: ThemeCard; className?: string }> = ({
         }`}
       />
       <p
-        className={`relative z-10 font-display text-base leading-snug font-bold italic sm:text-lg lg:text-2xl ${
+        className={`relative z-10 font-display text-lg leading-snug font-bold italic sm:text-xl lg:text-2xl xl:text-3xl ${
           isCool ? 'text-[#123962]' : 'text-[#8C2B4B]'
         }`}
       >
@@ -97,6 +98,7 @@ const rankerAvatar = (
 export const TvScreen: React.FC<TvScreenProps> = ({
   room,
   totalRounds,
+  isTvDevice = false,
   onLeave,
 }) => {
   const [muted, setMuted] = useState(() => loadPlayerPrefs().muted);
@@ -267,37 +269,37 @@ export const TvScreen: React.FC<TvScreenProps> = ({
   // ==================== LOBBY ====================
   if (isLobby) {
     return (
-      <div className="safe-screen mx-auto flex min-h-dvh w-full max-w-7xl flex-col px-4 pt-4 pb-6 sm:px-8 sm:pt-6">
+      <div className="safe-screen mx-auto flex min-h-dvh w-full max-w-[96rem] flex-col px-4 pt-4 pb-6 sm:px-8 sm:pt-6">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
-            <RankingLogo size="sm" />
-            <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#0F3554] bg-[#5EC4E8] px-3 py-1 font-display text-xs font-bold text-[#0F3554] shadow-[0_2px_0_#0F3554]">
-              <HugeiconsIcon icon={Tv01Icon} size={14} strokeWidth={2.5} />
+            <RankingLogo size="md" />
+            <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#0F3554] bg-[#5EC4E8] px-4 py-1.5 font-display text-sm font-bold text-[#0F3554] shadow-[0_2px_0_#0F3554]">
+              <HugeiconsIcon icon={Tv01Icon} size={16} strokeWidth={2.5} />
               MODO TELÃO
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={toggleMuted}
               aria-label={muted ? 'Ativar sons' : 'Silenciar sons'}
-              className="press-tactile flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border-2 border-[#0F3554]/20 bg-white text-[#0F3554] hover:border-[#0F3554]"
+              className="press-tactile flex h-12 w-12 cursor-pointer items-center justify-center rounded-xl border-2 border-[#0F3554]/20 bg-white text-[#0F3554] hover:border-[#0F3554]"
             >
               <HugeiconsIcon
                 icon={muted ? VolumeOffIcon : VolumeHighIcon}
-                size={18}
+                size={22}
                 strokeWidth={2.3}
               />
             </button>
             <button
               type="button"
               onClick={toggleFullscreen}
-              className="btn-party-white inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-xl px-3 font-display text-xs font-bold"
+              className="btn-party-white inline-flex h-12 cursor-pointer items-center gap-2 rounded-xl px-4 font-display text-sm font-bold"
             >
               <HugeiconsIcon
                 icon={FullScreenIcon}
-                size={16}
+                size={18}
                 strokeWidth={2.4}
               />
               Tela Cheia
@@ -305,15 +307,15 @@ export const TvScreen: React.FC<TvScreenProps> = ({
             <button
               type="button"
               onClick={onLeave}
-              className="press-tactile inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-xl border-2 border-[#F06EAA]/40 bg-[#FDE3F0] px-3 text-xs font-extrabold text-[#9E245E] hover:bg-[#F06EAA] hover:text-white"
+              className="press-tactile inline-flex h-12 cursor-pointer items-center gap-2 rounded-xl border-2 border-[#F06EAA]/40 bg-[#FDE3F0] px-4 text-sm font-extrabold text-[#9E245E] hover:bg-[#F06EAA] hover:text-white"
             >
-              <HugeiconsIcon icon={Logout01Icon} size={15} strokeWidth={2.3} />
+              <HugeiconsIcon icon={Logout01Icon} size={17} strokeWidth={2.3} />
               Fechar Telão
             </button>
           </div>
         </header>
 
-        <main className="my-auto grid w-full grid-cols-1 items-start gap-5 py-5 lg:grid-cols-12 lg:gap-6">
+        <main className="my-auto grid w-full grid-cols-1 items-start gap-6 py-5 lg:grid-cols-12 lg:gap-7">
           {/* QR Code + Room Code Hero */}
           <motion.section
             initial={{ opacity: 0, y: 12 }}
@@ -321,7 +323,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({
             transition={{ duration: 0.3, ease: [0.23, 1, 0.32, 1] }}
             className="ranking-panel overflow-hidden rounded-[2rem] lg:col-span-7"
           >
-            <div className="flex h-2 w-full">
+            <div className="flex h-2.5 w-full">
               {PODIUM_META.map((slot) => (
                 <span
                   key={slot.rank}
@@ -331,18 +333,21 @@ export const TvScreen: React.FC<TvScreenProps> = ({
               ))}
             </div>
             <div className="grid items-center gap-6 p-6 sm:p-8 md:grid-cols-[auto_1fr] lg:gap-10">
-              <div className="mx-auto flex flex-col items-center rounded-3xl border-4 border-[#5EC4E8] bg-white p-4 shadow-[0_6px_0_#0F3554] sm:p-5">
-                <QRCodeSVG
-                  value={inviteUrl}
-                  size={232}
-                  fgColor="#0F3554"
-                  bgColor="#FFFFFF"
-                  level="M"
-                />
-                <span className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#DFF5FD] px-3 py-1 font-display text-[11px] font-bold text-[#0F3554] uppercase">
+              <div className="mx-auto flex flex-col items-center rounded-3xl border-4 border-[#5EC4E8] bg-white p-5 shadow-[0_6px_0_#0F3554] sm:p-6">
+                <div className="h-56 w-56 sm:h-64 sm:w-64 lg:h-72 lg:w-72">
+                  <QRCodeSVG
+                    value={inviteUrl}
+                    size={288}
+                    style={{ width: '100%', height: '100%' }}
+                    fgColor="#0F3554"
+                    bgColor="#FFFFFF"
+                    level="M"
+                  />
+                </div>
+                <span className="mt-3.5 inline-flex items-center gap-1.5 rounded-full bg-[#DFF5FD] px-3.5 py-1.5 font-display text-xs font-bold text-[#0F3554] uppercase">
                   <HugeiconsIcon
                     icon={UserGroupIcon}
-                    size={13}
+                    size={15}
                     strokeWidth={2.5}
                   />
                   Aponte a câmera ou digite o código
@@ -350,31 +355,32 @@ export const TvScreen: React.FC<TvScreenProps> = ({
               </div>
 
               <div className="text-center md:text-left">
-                <p className="font-display text-sm font-bold tracking-wider text-[#C94483] uppercase">
+                <p className="font-display text-base font-bold tracking-wider text-[#C94483] uppercase sm:text-lg">
                   Código da sala
                 </p>
-                <p className="mt-1 font-display text-6xl leading-none font-bold tracking-[0.16em] text-[#0F3554] tabular-nums sm:text-7xl xl:text-8xl">
+                <p className="mt-1.5 font-display text-7xl leading-none font-bold tracking-[0.14em] text-[#0F3554] tabular-nums sm:text-8xl xl:text-9xl">
                   {room.code}
                 </p>
-                <p className="mt-4 text-sm font-semibold text-[#1D4E78]/85 sm:text-base">
-                  Acesse em qualquer aparelho (celular, tablet ou PC){' '}
+                <p className="mt-5 text-base font-semibold text-[#1D4E78]/85 sm:text-lg">
+                  Acesse pelo celular:{' '}
                   <span className="font-extrabold text-[#0F3554]">
                     {window.location.host}/r/{room.code}
-                  </span>{' '}
-                  ou digite o código no app.
+                  </span>
                 </p>
-                <button
-                  type="button"
-                  onClick={() => void handleCopyInvite()}
-                  className="btn-party-sky mt-4 inline-flex cursor-pointer items-center gap-2 rounded-2xl px-5 py-3 font-display text-sm font-bold"
-                >
-                  <HugeiconsIcon
-                    icon={copied ? CheckmarkCircle02Icon : Copy01Icon}
-                    size={17}
-                    strokeWidth={2.4}
-                  />
-                  {copied ? 'Link copiado!' : 'Copiar link da sala'}
-                </button>
+                {!isTvDevice && (
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyInvite()}
+                    className="btn-party-sky mt-5 inline-flex cursor-pointer items-center gap-2 rounded-2xl px-6 py-3.5 font-display text-base font-bold"
+                  >
+                    <HugeiconsIcon
+                      icon={copied ? CheckmarkCircle02Icon : Copy01Icon}
+                      size={19}
+                      strokeWidth={2.4}
+                    />
+                    {copied ? 'Link copiado!' : 'Copiar link da sala'}
+                  </button>
+                )}
               </div>
             </div>
           </motion.section>
@@ -390,43 +396,42 @@ export const TvScreen: React.FC<TvScreenProps> = ({
             }}
             className="ranking-panel flex flex-col overflow-hidden rounded-[2rem] lg:col-span-5"
           >
-            <div className="flex items-center justify-between gap-2 border-b-2 border-[#0F3554]/8 bg-[#FFF8EA]/80 px-5 py-3.5">
-              <div className="flex items-center gap-2">
+            <div className="flex items-center justify-between gap-2 border-b-2 border-[#0F3554]/8 bg-[#FFF8EA]/80 px-6 py-4">
+              <div className="flex items-center gap-2.5">
                 <span
-                  className={`h-2.5 w-2.5 rounded-full ${
+                  className={`h-3 w-3 rounded-full ${
                     canStart ? 'bg-[#7A9B1E]' : 'animate-pulse bg-[#F48C42]'
                   }`}
                 />
-                <h2 className="font-display text-base font-bold text-[#0F3554]">
+                <h2 className="font-display text-lg font-bold text-[#0F3554] sm:text-xl">
                   {canStart
                     ? 'Mesa pronta para começar'
                     : 'Aguardando jogadores'}
                 </h2>
               </div>
-              <span className="inline-flex items-center gap-1 rounded-full border-2 border-[#0F3554] bg-[#DFF5FD] px-2.5 py-0.5 font-display text-xs font-bold text-[#0F3554] tabular-nums">
+              <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#0F3554] bg-[#DFF5FD] px-3 py-1 font-display text-sm font-bold text-[#0F3554] tabular-nums">
                 <HugeiconsIcon
                   icon={UserGroupIcon}
-                  size={13}
+                  size={15}
                   strokeWidth={2.5}
                 />
                 {room.players.length}
               </span>
             </div>
 
-            <div className="p-5 sm:p-6">
+            <div className="p-6 sm:p-7">
               {room.players.length === 0 ? (
-                <div className="rounded-2xl border-2 border-dashed border-[#0F3554]/20 bg-[#FFF8F9] p-6 text-center">
-                  <p className="font-display text-lg font-bold text-[#0F3554]">
+                <div className="rounded-2xl border-2 border-dashed border-[#0F3554]/20 bg-[#FFF8F9] p-7 text-center">
+                  <p className="font-display text-xl font-bold text-[#0F3554]">
                     Ninguém entrou ainda
                   </p>
-                  <p className="mt-1 text-sm font-semibold text-[#1D4E78]/80">
+                  <p className="mt-1.5 text-base font-semibold text-[#1D4E78]/80">
                     Peça para a galera escanear o QR Code ao lado. Cada jogador
-                    entra pelo próprio aparelho (celular, tablet, PC...) — o
-                    telão não joga.
+                    entra pelo próprio celular — o telão não joga.
                   </p>
                 </div>
               ) : (
-                <div className="flex flex-wrap gap-3">
+                <div className="flex flex-wrap gap-4">
                   {room.players.map((player, idx) => {
                     const slot = PODIUM_META[idx % PODIUM_META.length];
                     const isPlayerHost =
@@ -434,11 +439,11 @@ export const TvScreen: React.FC<TvScreenProps> = ({
                     return (
                       <div
                         key={player.id}
-                        className="relative flex w-20 flex-col items-center"
+                        className="relative flex w-24 flex-col items-center lg:w-28"
                       >
                         <div
                           style={{ backgroundColor: player.avatarColor }}
-                          className="flex h-14 w-14 items-center justify-center rounded-2xl border-[2.5px] border-[#0F3554] font-display text-xl font-bold text-white shadow-[0_4px_0_#0F3554]"
+                          className="flex h-16 w-16 items-center justify-center rounded-2xl border-[2.5px] border-[#0F3554] font-display text-2xl font-bold text-white shadow-[0_4px_0_#0F3554] lg:h-18 lg:w-18 lg:text-3xl"
                         >
                           {player.avatarEmoji ||
                             player.name.slice(0, 1).toUpperCase()}
@@ -448,21 +453,21 @@ export const TvScreen: React.FC<TvScreenProps> = ({
                             backgroundColor: slot.bg,
                             color: slot.textOnBg,
                           }}
-                          className="absolute -bottom-1.5 -left-1.5 flex h-6 min-w-6 items-center justify-center rounded-lg border-2 border-[#0F3554] px-1 font-display text-[10px] font-bold shadow-[0_2px_0_#0F3554]"
+                          className="absolute -bottom-1.5 -left-1.5 flex h-7 min-w-7 items-center justify-center rounded-lg border-2 border-[#0F3554] px-1.5 font-display text-xs font-bold shadow-[0_2px_0_#0F3554]"
                         >
                           {idx + 1}º
                         </span>
                         {isPlayerHost && (
-                          <span className="absolute -top-2 -right-2 inline-flex items-center gap-0.5 rounded-full border-2 border-[#0F3554] bg-[#FACB3D] px-1.5 py-0.5 font-display text-[9px] font-bold text-[#0F3554] shadow-[0_2px_0_#0F3554]">
+                          <span className="absolute -top-2 -right-2 inline-flex items-center gap-0.5 rounded-full border-2 border-[#0F3554] bg-[#FACB3D] px-2 py-0.5 font-display text-[11px] font-bold text-[#0F3554] shadow-[0_2px_0_#0F3554]">
                             <HugeiconsIcon
                               icon={CrownIcon}
-                              size={9}
+                              size={11}
                               strokeWidth={2.6}
                             />
                             Host
                           </span>
                         )}
-                        <span className="mt-2.5 max-w-full truncate text-center text-xs font-extrabold text-[#0F3554]">
+                        <span className="mt-2.5 max-w-full truncate text-center text-sm font-extrabold text-[#0F3554] lg:text-base">
                           {player.name}
                         </span>
                       </div>
@@ -472,31 +477,31 @@ export const TvScreen: React.FC<TvScreenProps> = ({
               )}
 
               {/* Read-only Room Settings (host configures on their own device) */}
-              <div className="mt-6 space-y-4 border-t-2 border-dashed border-[#0F3554]/12 pt-4">
+              <div className="mt-6 space-y-4 border-t-2 border-dashed border-[#0F3554]/12 pt-5">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="font-display text-xs font-bold tracking-wide text-[#0F3554] uppercase">
+                  <p className="font-display text-sm font-bold tracking-wide text-[#0F3554] uppercase">
                     Configurações da sala
                   </p>
-                  <span className="rounded-full border border-[#0F3554]/15 bg-[#FFF8EA] px-2 py-0.5 text-[10px] font-extrabold text-[#1D4E78]/70 uppercase">
+                  <span className="rounded-full border border-[#0F3554]/15 bg-[#FFF8EA] px-2.5 py-0.5 text-xs font-extrabold text-[#1D4E78]/70 uppercase">
                     Só exibição
                   </span>
                 </div>
 
                 <div className="flex flex-wrap gap-2">
                   <span
-                    className={`inline-flex items-center rounded-full border-2 border-[#0F3554] px-3 py-1 font-display text-[11px] font-bold text-[#0F3554] shadow-[0_2px_0_#0F3554] ${
+                    className={`inline-flex items-center rounded-full border-2 border-[#0F3554] px-3.5 py-1.5 font-display text-xs font-bold text-[#0F3554] shadow-[0_2px_0_#0F3554] sm:text-sm ${
                       isCoop ? 'bg-[#B8D959]' : 'bg-[#F06EAA] text-white'
                     }`}
                   >
                     {isCoop ? 'Cooperativo' : 'Competitivo'}
                   </span>
-                  <span className="inline-flex items-center rounded-full border-2 border-[#0F3554] bg-[#FACB3D] px-3 py-1 font-display text-[11px] font-bold text-[#0F3554] shadow-[0_2px_0_#0F3554]">
+                  <span className="inline-flex items-center rounded-full border-2 border-[#0F3554] bg-[#FACB3D] px-3.5 py-1.5 font-display text-xs font-bold text-[#0F3554] shadow-[0_2px_0_#0F3554] sm:text-sm">
                     Rodadas:{' '}
                     {room.config.maxRounds === 0
                       ? `${Math.max(room.players.length, 2)} (1 por jogador)`
                       : room.config.maxRounds}
                   </span>
-                  <span className="inline-flex items-center rounded-full border-2 border-[#0F3554] bg-white px-3 py-1 font-display text-[11px] font-bold text-[#0F3554] shadow-[0_2px_0_#0F3554]">
+                  <span className="inline-flex items-center rounded-full border-2 border-[#0F3554] bg-white px-3.5 py-1.5 font-display text-xs font-bold text-[#0F3554] shadow-[0_2px_0_#0F3554] sm:text-sm">
                     {room.config.drawMode === 'deck'
                       ? 'Puxar do Baralho'
                       : 'Sorteio Automático'}
@@ -504,17 +509,17 @@ export const TvScreen: React.FC<TvScreenProps> = ({
                 </div>
 
                 <div>
-                  <p className="mb-1.5 font-display text-xs font-bold tracking-wide text-[#0F3554] uppercase">
+                  <p className="mb-2 font-display text-sm font-bold tracking-wide text-[#0F3554] uppercase">
                     Baralhos
                   </p>
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-wrap gap-2">
                     {DECK_META.filter((deck) =>
                       room.config.decks.includes(deck.id),
                     ).map((deck) => (
                       <span
                         key={deck.id}
                         style={{ backgroundColor: deck.badgeBg }}
-                        className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#0F3554] px-3 py-1 font-display text-[11px] font-bold text-[#0F3554] shadow-[0_2px_0_#0F3554]"
+                        className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#0F3554] px-3.5 py-1 font-display text-xs font-bold text-[#0F3554] shadow-[0_2px_0_#0F3554] sm:text-sm"
                       >
                         {deck.name}
                         <span className="tabular-nums opacity-65">
@@ -523,7 +528,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({
                       </span>
                     ))}
                     {(room.config.customCards?.length ?? 0) > 0 && (
-                      <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#0F3554] bg-[#FFF8EA] px-3 py-1 font-display text-[11px] font-bold text-[#0F3554] shadow-[0_2px_0_#0F3554]">
+                      <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#0F3554] bg-[#FFF8EA] px-3.5 py-1 font-display text-xs font-bold text-[#0F3554] shadow-[0_2px_0_#0F3554] sm:text-sm">
                         Personalizadas
                         <span className="tabular-nums opacity-65">
                           {room.config.customCards?.length ?? 0}
@@ -533,10 +538,10 @@ export const TvScreen: React.FC<TvScreenProps> = ({
                   </div>
                 </div>
 
-                <p className="rounded-2xl border-2 border-dashed border-[#0F3554]/15 bg-[#FFF8EA]/70 p-3 text-xs font-semibold text-[#1D4E78]/85">
+                <p className="rounded-2xl border-2 border-dashed border-[#0F3554]/15 bg-[#FFF8EA]/70 p-3.5 text-sm font-semibold text-[#1D4E78]/85">
                   {hostPlayer
-                    ? `${hostPlayer.name} é o host e configura a sala pelo próprio aparelho.`
-                    : 'O primeiro jogador que entrar vira o host e configura a sala pelo próprio aparelho.'}
+                    ? `${hostPlayer.name} é o host e configura a sala pelo próprio celular.`
+                    : 'O primeiro jogador que entrar vira o host e configura a sala pelo próprio celular.'}
                 </p>
               </div>
             </div>
@@ -544,33 +549,33 @@ export const TvScreen: React.FC<TvScreenProps> = ({
         </main>
 
         <footer className="sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 mt-auto w-full pt-2">
-          <div className="flex flex-col items-center gap-1.5 rounded-[1.75rem] border-[2.5px] border-[#0F3554] bg-white/95 px-5 py-3.5 text-center shadow-[0_16px_36px_-10px_rgba(15,53,84,0.28),0_4px_0_#0F3554] backdrop-blur-md">
+          <div className="flex flex-col items-center gap-1.5 rounded-[1.75rem] border-[2.5px] border-[#0F3554] bg-white/95 px-6 py-4 text-center shadow-[0_16px_36px_-10px_rgba(15,53,84,0.28),0_4px_0_#0F3554] backdrop-blur-md">
             {hostPlayer ? (
               <>
-                <span className="inline-flex items-center gap-1.5 font-display text-sm font-bold text-[#0F3554] sm:text-base">
+                <span className="inline-flex items-center gap-2 font-display text-base font-bold text-[#0F3554] sm:text-lg">
                   <HugeiconsIcon
                     icon={CrownIcon}
-                    size={18}
+                    size={20}
                     strokeWidth={2.4}
                     className="text-[#B88700]"
                   />
                   Host: {hostPlayer.name}
                 </span>
-                <span className="text-xs font-semibold text-[#1D4E78]/80">
+                <span className="text-sm font-semibold text-[#1D4E78]/80">
                   {canStart
-                    ? `${hostPlayer.name} já pode iniciar a partida pelo aparelho dele.`
-                    : `Quando mais alguém entrar, ${hostPlayer.name} inicia a partida pelo aparelho dele.`}
+                    ? `${hostPlayer.name} já pode iniciar a partida pelo celular dele.`
+                    : `Quando mais alguém entrar, ${hostPlayer.name} inicia a partida pelo celular dele.`}
                 </span>
               </>
             ) : (
               <>
-                <span className="inline-flex items-center gap-2 font-display text-sm font-bold text-[#0F3554] sm:text-base">
-                  <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-[#F48C42]" />
+                <span className="inline-flex items-center gap-2 font-display text-base font-bold text-[#0F3554] sm:text-lg">
+                  <span className="h-3 w-3 animate-pulse rounded-full bg-[#F48C42]" />
                   Aguardando o primeiro jogador entrar...
                 </span>
-                <span className="text-xs font-semibold text-[#1D4E78]/80">
+                <span className="text-sm font-semibold text-[#1D4E78]/80">
                   Quem entrar primeiro vira o host e configura a sala pelo
-                  próprio aparelho.
+                  próprio celular.
                 </span>
               </>
             )}
@@ -591,30 +596,30 @@ export const TvScreen: React.FC<TvScreenProps> = ({
   }
 
   return (
-    <div className="safe-screen mx-auto flex min-h-dvh w-full max-w-7xl flex-col px-4 pt-4 pb-6 sm:px-8 sm:pt-6">
-      <header className="ranking-panel mb-5 flex flex-wrap items-center justify-between gap-3 rounded-3xl px-4 py-3 sm:px-6">
-        <div className="flex flex-wrap items-center gap-2.5">
+    <div className="safe-screen mx-auto flex min-h-dvh w-full max-w-[96rem] flex-col px-4 pt-4 pb-6 sm:px-8 sm:pt-6">
+      <header className="ranking-panel mb-5 flex flex-wrap items-center justify-between gap-3 rounded-3xl px-5 py-3.5 sm:px-7">
+        <div className="flex flex-wrap items-center gap-3">
           <RankingLogo size="sm" />
-          <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#0F3554] bg-[#5EC4E8] px-3 py-1 font-display text-xs font-bold text-[#0F3554] shadow-[0_2px_0_#0F3554]">
-            <HugeiconsIcon icon={Tv01Icon} size={14} strokeWidth={2.5} />
+          <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#0F3554] bg-[#5EC4E8] px-3.5 py-1.5 font-display text-sm font-bold text-[#0F3554] shadow-[0_2px_0_#0F3554]">
+            <HugeiconsIcon icon={Tv01Icon} size={16} strokeWidth={2.5} />
             TELÃO
           </span>
           {round && room.phase !== 'finished' && (
-            <span className="rounded-full border-2 border-[#0F3554] bg-[#FFF8EA] px-3 py-1 font-display text-xs font-bold text-[#0F3554] tabular-nums shadow-[0_2px_0_#0F3554]">
+            <span className="rounded-full border-2 border-[#0F3554] bg-[#FFF8EA] px-3.5 py-1.5 font-display text-sm font-bold text-[#0F3554] tabular-nums shadow-[0_2px_0_#0F3554]">
               Rodada {round.number}/{totalRounds}
             </span>
           )}
-          <span className="rounded-full border-2 border-[#0F3554]/15 bg-white px-3 py-1 font-display text-xs font-bold text-[#1D4E78]">
+          <span className="rounded-full border-2 border-[#0F3554]/15 bg-white px-3.5 py-1.5 font-display text-sm font-bold text-[#1D4E78]">
             {phaseLabel}
           </span>
           {isCoop && room.teamMaxScore > 0 && room.phase !== 'finished' && (
-            <span className="rounded-full border-2 border-[#0F3554] bg-[#B8D959] px-3 py-1 font-display text-xs font-bold text-[#0F3554] tabular-nums shadow-[0_2px_0_#0F3554]">
+            <span className="rounded-full border-2 border-[#0F3554] bg-[#B8D959] px-3.5 py-1.5 font-display text-sm font-bold text-[#0F3554] tabular-nums shadow-[0_2px_0_#0F3554]">
               Sintonia: {room.teamScore}/{room.teamMaxScore}
             </span>
           )}
           {remainingSeconds !== null && room.phase === 'guessing' && (
             <span
-              className={`rounded-full border-2 border-[#0F3554] px-3 py-1 font-display text-xs font-bold tabular-nums shadow-[0_2px_0_#0F3554] ${
+              className={`rounded-full border-2 border-[#0F3554] px-3.5 py-1.5 font-display text-sm font-bold tabular-nums shadow-[0_2px_0_#0F3554] ${
                 remainingSeconds <= 10
                   ? 'animate-pulse bg-[#F06EAA] text-white'
                   : 'bg-[#DFF5FD] text-[#0F3554]'
@@ -627,16 +632,16 @@ export const TvScreen: React.FC<TvScreenProps> = ({
           )}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={toggleMuted}
             aria-label={muted ? 'Ativar sons' : 'Silenciar sons'}
-            className="press-tactile flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border-2 border-[#0F3554]/20 bg-white text-[#0F3554] hover:border-[#0F3554]"
+            className="press-tactile flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border-2 border-[#0F3554]/20 bg-white text-[#0F3554] hover:border-[#0F3554]"
           >
             <HugeiconsIcon
               icon={muted ? VolumeOffIcon : VolumeHighIcon}
-              size={17}
+              size={20}
               strokeWidth={2.3}
             />
           </button>
@@ -644,16 +649,16 @@ export const TvScreen: React.FC<TvScreenProps> = ({
             type="button"
             onClick={toggleFullscreen}
             aria-label="Alternar tela cheia"
-            className="press-tactile flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border-2 border-[#0F3554]/20 bg-white text-[#0F3554] hover:border-[#0F3554]"
+            className="press-tactile flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border-2 border-[#0F3554]/20 bg-white text-[#0F3554] hover:border-[#0F3554]"
           >
-            <HugeiconsIcon icon={FullScreenIcon} size={17} strokeWidth={2.3} />
+            <HugeiconsIcon icon={FullScreenIcon} size={20} strokeWidth={2.3} />
           </button>
           <button
             type="button"
             onClick={onLeave}
-            className="press-tactile inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border-2 border-[#F06EAA]/40 bg-[#FDE3F0] px-3 text-xs font-extrabold text-[#9E245E] hover:bg-[#F06EAA] hover:text-white"
+            className="press-tactile inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-xl border-2 border-[#F06EAA]/40 bg-[#FDE3F0] px-4 text-sm font-extrabold text-[#9E245E] hover:bg-[#F06EAA] hover:text-white"
           >
-            <HugeiconsIcon icon={Logout01Icon} size={15} strokeWidth={2.3} />
+            <HugeiconsIcon icon={Logout01Icon} size={17} strokeWidth={2.3} />
             Fechar
           </button>
         </div>
@@ -811,10 +816,10 @@ export const TvScreen: React.FC<TvScreenProps> = ({
           <section className="ranking-panel rounded-[2rem] p-5 sm:p-7">
             {isCoop ? (
               <>
-                <p className="mb-3 text-center font-display text-xs font-bold tracking-wider text-[#C94483] uppercase sm:text-sm">
+                <p className="mb-3.5 text-center font-display text-sm font-bold tracking-wider text-[#C94483] uppercase sm:text-base">
                   Palpite atual da mesa (ao vivo)
                 </p>
-                <div className="mx-auto grid max-w-4xl grid-cols-1 gap-2 sm:grid-cols-5">
+                <div className="mx-auto grid max-w-6xl grid-cols-1 gap-3 sm:grid-cols-5">
                   {PODIUM_META.map((slot, idx) => {
                     const card = cardMap.get(round.groupGuess[idx]);
                     return (
@@ -826,18 +831,18 @@ export const TvScreen: React.FC<TvScreenProps> = ({
                           stiffness: 480,
                           damping: 36,
                         }}
-                        className="flex items-center gap-2.5 rounded-2xl border-2 border-[#0F3554]/12 bg-white px-3 py-2.5"
+                        className="flex items-center gap-3 rounded-2xl border-2 border-[#0F3554]/12 bg-white px-3.5 py-3"
                       >
                         <span
                           style={{
                             backgroundColor: slot.bg,
                             color: slot.textOnBg,
                           }}
-                          className="flex h-8 w-10 shrink-0 items-center justify-center rounded-lg border-2 border-[#0F3554] font-display text-xs font-bold tabular-nums sm:h-9 sm:w-11 sm:text-sm"
+                          className="flex h-10 w-12 shrink-0 items-center justify-center rounded-xl border-2 border-[#0F3554] font-display text-sm font-bold tabular-nums sm:h-11 sm:w-12 sm:text-base"
                         >
                           {slot.rank}
                         </span>
-                        <span className="font-display text-sm leading-snug font-bold text-[#0F3554] sm:text-base">
+                        <span className="font-display text-base leading-snug font-bold text-[#0F3554] sm:text-lg">
                           {card?.text ?? '—'}
                         </span>
                       </motion.div>
@@ -847,17 +852,17 @@ export const TvScreen: React.FC<TvScreenProps> = ({
               </>
             ) : (
               <>
-                <p className="mb-3 text-center font-display text-xs font-bold tracking-wider text-[#C94483] uppercase sm:text-sm">
+                <p className="mb-3.5 text-center font-display text-sm font-bold tracking-wider text-[#C94483] uppercase sm:text-base">
                   Palpites enviados ({Object.keys(round.guesses).length}/
                   {guessers.length})
                 </p>
-                <div className="flex flex-wrap justify-center gap-2.5">
+                <div className="flex flex-wrap justify-center gap-3">
                   {guessers.map((player) => {
                     const done = Boolean(round.guesses[player.id]);
                     return (
                       <div
                         key={player.id}
-                        className={`inline-flex items-center gap-2 rounded-full border-2 px-4 py-2 text-sm font-extrabold ${
+                        className={`inline-flex items-center gap-2.5 rounded-full border-2 px-5 py-2.5 text-base font-extrabold ${
                           done
                             ? 'border-[#0F3554] bg-[#F0F9D4] text-[#0F3554]'
                             : 'border-[#0F3554]/15 bg-white text-[#0F3554]/60'
@@ -865,7 +870,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({
                       >
                         <span
                           style={{ backgroundColor: player.avatarColor }}
-                          className="flex h-6 w-6 items-center justify-center rounded-full border border-[#0F3554] text-[11px] font-bold text-white"
+                          className="flex h-8 w-8 items-center justify-center rounded-full border border-[#0F3554] text-xs font-bold text-white"
                         >
                           {player.avatarEmoji ||
                             player.name.slice(0, 1).toUpperCase()}
@@ -874,11 +879,11 @@ export const TvScreen: React.FC<TvScreenProps> = ({
                         {done ? (
                           <HugeiconsIcon
                             icon={Tick02Icon}
-                            size={16}
+                            size={18}
                             strokeWidth={2.8}
                           />
                         ) : (
-                          <span className="text-xs opacity-60">...</span>
+                          <span className="text-sm opacity-60">...</span>
                         )}
                       </div>
                     );
@@ -908,7 +913,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.25, ease: [0.23, 1, 0.32, 1] }}
-          className="mx-auto flex w-full max-w-7xl flex-1 flex-col justify-center"
+          className="mx-auto flex w-full max-w-[96rem] flex-1 flex-col justify-center"
         >
           <section className="ranking-panel rounded-[2rem] p-5 sm:p-7">
             <div className="mb-5 flex flex-col items-center justify-between gap-3 sm:flex-row">
@@ -960,17 +965,17 @@ export const TvScreen: React.FC<TvScreenProps> = ({
                     <div className="px-3 pt-4 text-center">
                       <p
                         style={{ color: slot.deep }}
-                        className="font-display text-lg font-bold italic sm:text-xl"
+                        className="font-display text-xl font-bold italic sm:text-2xl"
                       >
                         {slot.label}
                       </p>
-                      <div className="mx-auto mt-1.5 w-28">
+                      <div className="mx-auto mt-2 w-32">
                         <div
                           style={{
                             backgroundColor: slot.bg,
                             color: slot.textOnBg,
                           }}
-                          className="podium-trapezoid flex h-12 items-center justify-center font-display text-2xl font-bold tabular-nums sm:text-3xl"
+                          className="podium-trapezoid flex h-14 items-center justify-center font-display text-3xl font-bold tabular-nums sm:text-4xl"
                         >
                           {slot.rank}
                         </div>
@@ -993,7 +998,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({
 
                           {isCoop ? (
                             <div
-                              className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2.5 text-center text-xs font-extrabold sm:text-sm ${
+                              className={`inline-flex items-center justify-center gap-2 rounded-xl px-3 py-3 text-center text-sm font-extrabold sm:text-base ${
                                 coopMatched
                                   ? 'bg-[#F0F9D4] text-[#4C6B0F]'
                                   : 'bg-[#FEE9D9] text-[#A2490F]'
@@ -1005,7 +1010,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({
                                     ? CheckmarkCircle02Icon
                                     : CancelCircleIcon
                                 }
-                                size={16}
+                                size={18}
                                 strokeWidth={2.4}
                                 className="shrink-0"
                               />
@@ -1016,26 +1021,26 @@ export const TvScreen: React.FC<TvScreenProps> = ({
                               </span>
                             </div>
                           ) : (
-                            <div className="rounded-xl bg-[#FFF8F9] p-2.5 text-center">
-                              <p className="text-[10px] font-extrabold tracking-wider text-[#1D4E78]/70 uppercase">
+                            <div className="rounded-xl bg-[#FFF8F9] p-3 text-center">
+                              <p className="text-xs font-extrabold tracking-wider text-[#1D4E78]/70 uppercase">
                                 Acertaram (+1 pt)
                               </p>
                               {competitiveWinners.length > 0 ? (
-                                <div className="mt-1.5 flex flex-wrap justify-center gap-1">
+                                <div className="mt-2 flex flex-wrap justify-center gap-1.5">
                                   {competitiveWinners.map((winner) => (
                                     <span
                                       key={winner.id}
                                       style={{
                                         backgroundColor: winner.avatarColor,
                                       }}
-                                      className="rounded-full px-2 py-0.5 text-[11px] font-extrabold text-white"
+                                      className="rounded-full px-2.5 py-0.5 text-xs font-extrabold text-white"
                                     >
                                       {winner.name}
                                     </span>
                                   ))}
                                 </div>
                               ) : (
-                                <p className="mt-1 text-xs font-bold text-[#0F3554]/50">
+                                <p className="mt-1.5 text-sm font-bold text-[#0F3554]/50">
                                   Ninguém acertou
                                 </p>
                               )}

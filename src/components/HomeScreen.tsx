@@ -40,6 +40,7 @@ interface HomeScreenProps {
   onCreateTvRoom: (password?: string) => void;
   onCreatePassAndPlay: (profile: PlayerProfile) => void;
   onJoinRoom: (code: string, profile: PlayerProfile, password?: string) => void;
+  onOpenTvHome?: () => void;
 }
 
 const SHOWCASE_PODIUM = [
@@ -93,6 +94,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onCreateTvRoom,
   onCreatePassAndPlay,
   onJoinRoom,
+  onOpenTvHome,
 }) => {
   const initialPrefs = loadPlayerPrefs();
   const [activeTab, setActiveTab] = useState<'create' | 'join'>('create');
@@ -189,14 +191,26 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </span>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShowRules(true)}
-          className="btn-party-white inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 font-display text-xs font-bold"
-        >
-          <HugeiconsIcon icon={HelpCircleIcon} size={15} strokeWidth={2.4} />
-          Como jogar
-        </button>
+        <div className="flex items-center gap-2">
+          {onOpenTvHome && (
+            <button
+              type="button"
+              onClick={onOpenTvHome}
+              className="btn-party-sky inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 font-display text-xs font-bold"
+            >
+              <HugeiconsIcon icon={Tv01Icon} size={15} strokeWidth={2.4} />
+              Modo TV
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setShowRules(true)}
+            className="btn-party-white inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 font-display text-xs font-bold"
+          >
+            <HugeiconsIcon icon={HelpCircleIcon} size={15} strokeWidth={2.4} />
+            Como jogar
+          </button>
+        </div>
       </header>
 
       {/* Main Centered Composition */}

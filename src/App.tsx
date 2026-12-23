@@ -7,8 +7,10 @@ import { LoadingScreen } from '@/components/LoadingScreen';
 import { LobbyScreen } from '@/components/LobbyScreen';
 import { NotFoundScreen } from '@/components/NotFoundScreen';
 import { PartyBackground } from '@/components/PartyBackground';
+import { TvHomeScreen } from '@/components/TvHomeScreen';
 import { TvScreen } from '@/components/TvScreen';
 import { useGameRoom } from '@/hooks/useGameRoom';
+import { useTvEnvironment } from '@/hooks/useTvEnvironment';
 
 type AppRoute =
   | { type: 'home' }
@@ -77,6 +79,12 @@ export function App() {
     () => window.location.pathname,
   );
 
+  const route = parseRoute(pathname);
+  const tvRouteCode = route.type === 'tv' ? route.code : null;
+  const { isDetectedTv, isTvUiActive, setTvUiActive } = useTvEnvironment(
+    isTvDisplay || route.type === 'tv',
+  );
+
   useEffect(() => {
     const handlePopState = () => {
       setPathname(window.location.pathname);
@@ -110,9 +118,6 @@ export function App() {
       }
     }
   }, [room?.code, isDemoMode, isTvDisplay]);
-
-  const route = parseRoute(pathname);
-  const tvRouteCode = route.type === 'tv' ? route.code : null;
 
   useEffect(() => {
     if (!room && tvRouteCode) {
@@ -197,25 +202,37 @@ export function App() {
                   {error}
                 </div>
               )}
-              <div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
+              <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
                 <button
                   type="button"
                   disabled={loading}
                   onClick={() => void resumeTvRoom(route.code)}
-                  className="btn-party-primary inline-flex h-12 cursor-pointer items-center justify-center rounded-2xl px-6 font-display text-sm font-bold disabled:cursor-not-allowed disabled:opacity-55"
+                  className="btn-party-primary inline-flex h-14 cursor-pointer items-center justify-center rounded-2xl px-7 font-display text-base font-bold disabled:cursor-not-allowed disabled:opacity-55"
                 >
                   Tentar novamente
                 </button>
                 <button
                   type="button"
                   onClick={navigateToHome}
-                  className="btn-party-white inline-flex h-12 cursor-pointer items-center justify-center rounded-2xl px-6 font-display text-sm font-bold"
+                  className="btn-party-white inline-flex h-14 cursor-pointer items-center justify-center rounded-2xl px-7 font-display text-base font-bold"
                 >
                   Voltar ao início
                 </button>
               </div>
             </div>
           </div>
+        );
+      }
+      if (isTvUiActive) {
+        return (
+          <TvHomeScreen
+            isDetectedTv={isDetectedTv}
+            isFirebaseConfigured={isFirebaseConfigured}
+            loading={loading}
+            error={error}
+            onCreateTvRoom={() => void createTvRoom('')}
+            onSwitchToStandard={() => setTvUiActive(false)}
+          />
         );
       }
       return (
@@ -228,6 +245,7 @@ export function App() {
           onCreateTvRoom={createTvRoom}
           onCreatePassAndPlay={createPassAndPlayRoom}
           onJoinRoom={joinRoom}
+          onOpenTvHome={() => setTvUiActive(true)}
         />
       );
     }
@@ -237,6 +255,7 @@ export function App() {
         <TvScreen
           room={room}
           totalRounds={totalRounds}
+          isTvDevice={isDetectedTv || isTvUiActive}
           onLeave={handleLeaveRoom}
         />
       );
